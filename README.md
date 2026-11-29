@@ -1,6 +1,6 @@
 # Guru Nanak Hospital Management System (HMS)
 
-This is a web-based clinical Electronic Medical Record (EMR) and operational platform engineered for Guru Nanak Hospital built for the ImpactLab Hackathon by 6Man Group.
+This is a web-based clinical Electronic Medical Record (EMR) and operational platform built for the ImpactLab Hackathon by Kamilisha Group.
 
 ---
 
