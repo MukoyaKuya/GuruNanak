@@ -1,1 +1,1 @@
-"""Shared core application for Nairobi Hospice PCMS."""
+"""Shared core application for Guru Nanak Hospital PCMS."""

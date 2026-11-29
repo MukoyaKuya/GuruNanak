@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="100%" height="100%">
   <!-- Outer Frame -->
   <rect width="600" height="600" fill="#000000"/>
-  <!-- Nairobi Hospice Iconic Intertwined Knot in crisp white lines -->
+  <!-- Guru Nanak Hospital Iconic Intertwined Knot in crisp white lines -->
   <g fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
     <!-- Center woven square -->
     <rect x="210" y="210" width="180" height="180" rx="10" transform="rotate(45 300 300)"/>

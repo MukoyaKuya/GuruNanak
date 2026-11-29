@@ -1,5 +1,5 @@
 """
-Test settings for Nairobi Hospice PCMS.
+Test settings for Guru Nanak Hospital PCMS.
 """
 
 from .base import *

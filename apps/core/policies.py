@@ -1,4 +1,4 @@
-"""Canonical RBAC access policies and role predicates for Nairobi Hospice PCMS.
+"""Canonical RBAC access policies and role predicates for Guru Nanak Hospital PCMS.
 
 This module is the single source of truth for authorization checks across all domain apps,
 ensuring consistent enforcement across web views, API endpoints, templates, and background tasks.

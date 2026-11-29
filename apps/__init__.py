@@ -1,1 +1,1 @@
-"""Apps package for Nairobi Hospice PCMS."""
+"""Apps package for Guru Nanak Hospital PCMS."""

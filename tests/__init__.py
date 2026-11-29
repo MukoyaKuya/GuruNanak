@@ -1,1 +1,1 @@
-"""Tests package for Nairobi Hospice PCMS."""
+"""Tests package for Guru Nanak Hospital PCMS."""
