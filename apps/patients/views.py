@@ -1,3 +1,4 @@
+import datetime
 import json
 from mimetypes import guess_type
 
@@ -29,8 +30,9 @@ from .access import (
 )
 from .constants import HOSPICE_DIAGNOSES
 from .forms import PatientRegistrationForm, PatientUpdateForm, ReceptionistPatientUpdateForm
+from .identity import find_lookalikes
 from .locations import KENYA_LOCATIONS
-from .models import Patient, PatientStatusChoices
+from .models import HospitalWardChoices, Patient, PatientStatusChoices
 from .pdf_report import generate_patient_comprehensive_report_pdf
 from .selectors import PatientSearchFilter, get_patient_directory_queryset
 from .services import (
@@ -60,6 +62,8 @@ class PatientListView(LoginRequiredMixin, HtmxTemplateMixin, ListView):
         context["can_view_master_registry"] = bool(
             can_manage_all_patients(user) or getattr(user, "is_receptionist", False)
         )
+        for p in context["patients"]:
+            p.lookalike_count = len(find_lookalikes(p))
         context["status_choices"] = PatientStatusChoices.choices
         context["sex_choices"] = [
             ("F", "Female"),
@@ -113,6 +117,10 @@ class PatientDetailView(LoginRequiredMixin, DetailView):
 
         context["clinical_access"] = clinical_access
         context["is_pharmacist"] = is_pharmacist
+        context["lookalikes"] = find_lookalikes(patient, user=user)
+        context["same_ward_lookalikes"] = [m for m in context["lookalikes"] if m.same_ward]
+        context["ward_choices"] = HospitalWardChoices.choices
+        context["can_assign_bed"] = can_assign_bed(user)
         context["is_operations_manager"] = is_manager
         context["can_schedule"] = can_schedule
         context["can_view_diagnosis"] = clinical_access
@@ -594,6 +602,11 @@ def patient_search_api(request):
             "age": p.age or "",
             "sex": p.get_sex_display() if hasattr(p, "get_sex_display") else "",
             "status": p.get_status_display() if hasattr(p, "get_status_display") else "Active",
+            "ip_op_number": p.ip_op_number,
+            "date_of_birth": p.date_of_birth.strftime("%d/%m/%Y") if p.date_of_birth else "",
+            "hospital_ward": p.get_hospital_ward_display() if p.hospital_ward else "",
+            "bed_number": p.bed_number,
+            "lookalike_count": len(find_lookalikes(p)),
         }
         for p in patients
     ]
@@ -629,3 +642,224 @@ class PatientReportPDFView(LoginRequiredMixin, View):
         response["Cache-Control"] = "private, no-store, max-age=0, must-revalidate"
         response["X-Content-Type-Options"] = "nosniff"
         return response
+
+
+def can_assign_bed(user) -> bool:
+    """Front desk, clinical staff and managers may admit / move patients between beds."""
+    return bool(
+        user
+        and user.is_authenticated
+        and (can_register_patients(user) or can_access_clinical_phi(user) or can_manage_all_patients(user))
+    )
+
+
+class PatientBedAssignView(LoginRequiredMixin, View):
+    """Admit a patient to a ward/bed, move them, or clear the bed (discharge from ward)."""
+
+    def post(self, request, pk):
+        if not can_assign_bed(request.user):
+            raise PermissionDenied("You are not authorised to assign ward beds.")
+        patient = get_operational_patient_or_404(request.user, pk)
+        ward = request.POST.get("hospital_ward", "").strip()
+        bed = request.POST.get("bed_number", "").strip()[:20]
+
+        if ward and ward not in HospitalWardChoices.values:
+            messages.error(request, "Unknown hospital ward.")
+            return redirect(_safe_next(request, patient))
+        if ward and bed:
+            occupant = Patient.objects.filter(hospital_ward=ward, bed_number__iexact=bed).exclude(pk=patient.pk).first()
+            if occupant:
+                messages.error(
+                    request,
+                    f"Bed {bed} on {HospitalWardChoices(ward).label} is already occupied by "
+                    f"{occupant.full_name} ({occupant.hospice_number}).",
+                )
+                return redirect(_safe_next(request, patient))
+
+        previous = _bed_label(patient)
+        patient.hospital_ward = ward
+        patient.bed_number = bed if ward else ""
+        patient.save(update_fields=["hospital_ward", "bed_number", "updated_at"])
+        current = _bed_label(patient)
+        log_audit_event(
+            action=AuditAction.UPDATE,
+            resource_type="PatientBedAssignment",
+            resource_id=str(patient.id),
+            summary=f"Bed for {patient.hospice_number}: {previous} -> {current}",
+            user=request.user,
+            request=request,
+        )
+
+        same_ward = find_lookalikes(patient, ward_only=True)
+        if same_ward:
+            names = ", ".join(f"{m.patient.full_name} ({m.patient.hospice_number})" for m in same_ward)
+            messages.warning(
+                request,
+                f"NAME ALERT: {patient.full_name} now shares {current.split(',')[0]} with look-alike "
+                f"patient(s): {names}. Use name-alert wristbands and confirm ID before every intervention.",
+            )
+        else:
+            messages.success(request, f"{patient.full_name}: {current}.")
+        return redirect(_safe_next(request, patient))
+
+
+def _safe_next(request, patient) -> str:
+    from django.utils.http import url_has_allowed_host_and_scheme
+
+    nxt = request.POST.get("next", "")
+    if nxt and url_has_allowed_host_and_scheme(
+        nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return nxt
+    return reverse("patients:patient_detail", args=[patient.pk])
+
+
+def _bed_label(patient) -> str:
+    if not patient.hospital_ward:
+        return "Not admitted"
+    bed = f", Bed {patient.bed_number}" if patient.bed_number else ""
+    return f"{patient.get_hospital_ward_display()}{bed}"
+
+
+class WardBoardView(LoginRequiredMixin, View):
+    """
+    Live ward census with look-alike name alerts.
+
+    Patients sharing a ward with a look-alike are grouped under a colour-coded alert so
+    staff can see at a glance who could be confused with whom.
+    """
+
+    template_name = "patients/ward_board.html"
+
+    def get(self, request):
+        user = request.user
+        if not can_assign_bed(user):
+            raise PermissionDenied("The ward board is restricted to clinical, front-desk and management staff.")
+        clinical_ids = (
+            set(authorized_patient_queryset(user).values_list("pk", flat=True))
+            if can_access_clinical_phi(user)
+            else set()
+        )
+        admitted = list(
+            Patient.objects.exclude(hospital_ward="")
+            .filter(status__in=[PatientStatusChoices.ACTIVE, PatientStatusChoices.INACTIVE])
+            .order_by("hospital_ward", "bed_number", "last_name")
+        )
+        selected = request.GET.get("ward", "")
+        wards = []
+        alert_total = 0
+        for code, label in HospitalWardChoices.choices:
+            if selected and code != selected:
+                continue
+            patients = [p for p in admitted if p.hospital_ward == code]
+            group_of: dict = {}
+            groups: list[list] = []
+            for p in patients:
+                matches = find_lookalikes(p, ward_only=True)
+                p.ward_lookalikes = matches
+                p.show_diagnosis = p.pk in clinical_ids
+                if matches and p.pk not in group_of:
+                    members = [p.pk] + [m.patient.pk for m in matches]
+                    idx = next((group_of[m] for m in members if m in group_of), None)
+                    if idx is None:
+                        idx = len(groups)
+                        groups.append([])
+                    for m in members:
+                        group_of.setdefault(m, idx)
+            for p in patients:
+                p.alert_group = group_of.get(p.pk)
+                if p.alert_group is not None:
+                    groups[p.alert_group].append(p)
+            alert_total += sum(1 for p in patients if p.alert_group is not None)
+            wards.append({"code": code, "label": label, "patients": patients, "alert_groups": groups})
+        return render(
+            request,
+            self.template_name,
+            {
+                "wards": wards,
+                "ward_choices": HospitalWardChoices.choices,
+                "selected_ward": selected,
+                "admitted_total": len(admitted),
+                "alert_total": alert_total,
+            },
+        )
+
+
+class PatientSummaryView(LoginRequiredMixin, View):
+    """
+    One-screen clinical summary: identity, location, safety flags, and the latest data
+    pulled together from every module that holds records for this patient.
+    """
+
+    template_name = "patients/patient_summary.html"
+
+    def get(self, request, pk):
+        if not can_access_clinical_phi(request.user):
+            raise PermissionDenied("The clinical summary is restricted to clinical care staff.")
+        patient = get_authorized_patient_or_404(request.user, pk)
+        log_audit_event(
+            action=AuditAction.VIEW,
+            resource_type="PatientClinicalSummary",
+            resource_id=str(patient.id),
+            summary=f"Viewed one-screen clinical summary for {patient.full_name} ({patient.hospice_number})",
+            user=request.user,
+            request=request,
+        )
+        today = timezone.localdate()
+        lookalikes = find_lookalikes(patient, user=request.user)
+        active_episode = patient.episodes.filter(status="ACTIVE").first()
+        encounters = patient.encounters.select_related("recorded_by").order_by("-encounter_date", "-created_at")
+        symptoms = patient.symptom_records.order_by("-recorded_at")
+        open_followups = [
+            e
+            for e in encounters[:20]
+            if e.next_followup_date and e.next_followup_date >= today - datetime.timedelta(days=30)
+        ]
+
+        def _latest(qs, field):
+            obj = qs.order_by(f"-{field}").first()
+            return getattr(obj, field) if obj else None
+
+        sources = [
+            ("Encounters / visit notes", patient.encounters.count(), _latest(patient.encounters, "encounter_date")),
+            ("Assessments", patient.assessments.count(), _latest(patient.assessments, "assessment_date")),
+            (
+                "Symptom (ESAS) records",
+                patient.symptom_records.count(),
+                _latest(patient.symptom_records, "recorded_at"),
+            ),
+            ("Medications", patient.medications.count(), _latest(patient.medications, "start_date")),
+            ("Care plans", patient.care_plans.count(), _latest(patient.care_plans, "created_at")),
+            ("Appointments", patient.appointments.count(), _latest(patient.appointments, "scheduled_date")),
+            ("Documents", patient.documents.count(), _latest(patient.documents, "uploaded_at")),
+            ("Communications", patient.communications.count(), _latest(patient.communications, "communication_date")),
+            (
+                "Referrals",
+                patient.originating_referrals.count(),
+                _latest(patient.originating_referrals, "referral_date"),
+            ),
+            ("Invoices", patient.invoices.count(), _latest(patient.invoices, "issue_date")),
+        ]
+        context = {
+            "patient": patient,
+            "lookalikes": lookalikes,
+            "same_ward_lookalikes": [m for m in lookalikes if m.same_ward],
+            "active_medications": patient.medications.filter(status="ACTIVE").order_by("medication_name"),
+            "recent_encounters": encounters[:3],
+            "latest_symptom": symptoms.first(),
+            "active_care_plan": patient.care_plans.filter(status="ACTIVE").first(),
+            "care_team": (
+                active_episode.team_members.filter(end_date__isnull=True).select_related("staff_member__user")
+                if active_episode
+                else []
+            ),
+            "upcoming_appointments": patient.appointments.filter(
+                status__in=["SCHEDULED", "CONFIRMED"], scheduled_date__gte=today
+            )
+            .select_related("staff_member__user")
+            .order_by("scheduled_date", "scheduled_time")[:3],
+            "open_followups": open_followups[:3],
+            "sources": sources,
+            "generated_at": timezone.now(),
+        }
+        return render(request, self.template_name, context)

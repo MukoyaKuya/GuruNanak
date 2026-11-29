@@ -5,6 +5,7 @@ from django.views.generic import DetailView, ListView, View
 
 from apps.accounts.permissions import ClinicalStaffRequiredMixin
 from apps.patients.access import authorized_patient_queryset, can_access_clinical_phi, get_authorized_patient_or_404
+from apps.patients.identity import check_identity_gate, find_lookalikes, identity_context
 
 from .forms import EncounterForm
 from .models import Encounter, EncounterTypeChoices
@@ -56,7 +57,11 @@ class EncounterCreateView(ClinicalStaffRequiredMixin, View):
             else (patient.address or "Home")
         )
         form = EncounterForm(initial={"encounter_type": initial_type, "location": initial_loc})
-        return render(request, "encounters/encounter_form.html", {"form": form, "patient": patient})
+        return render(
+            request,
+            "encounters/encounter_form.html",
+            {"form": form, "patient": patient, **identity_context(patient, request.user)},
+        )
 
     def post(self, request, patient_id):
         if request.user.is_receptionist:
@@ -65,7 +70,9 @@ class EncounterCreateView(ClinicalStaffRequiredMixin, View):
             raise PermissionDenied("Receptionists are not authorized to record clinical encounters.")
         patient = get_authorized_patient_or_404(request.user, patient_id)
         form = EncounterForm(request.POST)
-        if form.is_valid():
+        lookalikes = find_lookalikes(patient, user=request.user)
+        identity_error = check_identity_gate(request, patient, lookalikes)
+        if form.is_valid() and not identity_error:
             encounter = form.save(commit=False)
             encounter.patient = patient
             encounter.recorded_by = request.user
@@ -73,4 +80,12 @@ class EncounterCreateView(ClinicalStaffRequiredMixin, View):
             encounter.save()
             messages.success(request, f"{encounter.get_encounter_type_display()} recorded for {patient.full_name}.")
             return redirect("patients:patient_detail", pk=patient.pk)
-        return render(request, "encounters/encounter_form.html", {"form": form, "patient": patient})
+        return render(
+            request,
+            "encounters/encounter_form.html",
+            {
+                "form": form,
+                "patient": patient,
+                **identity_context(patient, request.user, lookalikes=lookalikes, error=identity_error),
+            },
+        )

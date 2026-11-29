@@ -1,0 +1,23 @@
+{% comment %}
+Positive identification gate for clinical write forms. Include inside the <form>.
+Context: patient, lookalikes, identity_error (optional).
+{% endcomment %}
+{% if lookalikes %}
+<div class="space-y-3">
+    {% include "patients/partials/lookalike_alert.html" %}
+    <div class="rounded-xl border border-red-300 bg-white p-4">
+        <label for="identity_check" class="block text-xs font-bold text-red-800 mb-1">
+            Confirm patient identity *
+        </label>
+        <p class="text-[11px] text-slate-600 mb-2">
+            Read the wristband and enter <strong>{{ patient.full_name }}</strong>'s Hospital No., IP/OP No. or date of birth (DD/MM/YYYY).
+        </p>
+        <input type="text" id="identity_check" name="identity_check" required autocomplete="off"
+               placeholder="e.g. NH-2026-0001 or 14/03/1968"
+               class="w-full px-3 py-2 text-xs border {% if identity_error %}border-red-500{% else %}border-slate-300{% endif %} rounded-lg focus:ring-2 focus:ring-red-500 focus:outline-none">
+        {% if identity_error %}
+        <p class="mt-1.5 text-xs font-semibold text-red-700">{{ identity_error }}</p>
+        {% endif %}
+    </div>
+</div>
+{% endif %}

@@ -925,3 +925,22 @@ html[data-theme="white"] .sidebar-signout-btn {
     .lg\:h-\[calc\(100vh-1\.5rem\)\] { height: calc(100vh - 1.5rem); }
     .lg\:border { border-width: 1px; }
 }
+
+/* ---- Patient identity safety (ward board, name alerts, summary) ----
+   Utilities not present in the precompiled tailwind.min.css bundle. */
+.border-amber-400 { border-color: #fbbf24; }
+.border-red-400 { border-color: #f87171; }
+.hover\:bg-slate-700:hover { background-color: #334155; }
+.ml-auto { margin-left: auto; }
+.mx-5 { margin-left: 1.25rem; margin-right: 1.25rem; }
+.max-w-6xl { max-width: 72rem; }
+.text-blue-800 { color: #1e40af; }
+.divide-slate-50 > :not([hidden]) ~ :not([hidden]) { border-color: #f8fafc; }
+.focus\:ring-red-500:focus { --tw-ring-color: #ef4444; }
+@media (min-width: 640px) {
+    .sm\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+    .lg\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .lg\:col-span-1 { grid-column: span 1 / span 1; }
+}

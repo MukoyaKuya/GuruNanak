@@ -7,6 +7,7 @@ from django.views.generic import ListView, View
 
 from apps.accounts.permissions import ClinicalStaffRequiredMixin
 from apps.patients.access import authorized_patient_queryset, can_access_clinical_phi, get_authorized_patient_or_404
+from apps.patients.identity import check_identity_gate, find_lookalikes, identity_context
 
 from .forms import ESASAssessmentForm
 from .models import SymptomAssessmentRecord, SymptomTypeChoices
@@ -79,7 +80,11 @@ class SymptomCreateView(ClinicalStaffRequiredMixin, View):
             raise PermissionDenied("Receptionists are not authorized to record ESAS symptom assessments.")
         patient = get_authorized_patient_or_404(request.user, patient_id)
         form = ESASAssessmentForm()
-        return render(request, "symptoms/symptom_form.html", {"form": form, "patient": patient})
+        return render(
+            request,
+            "symptoms/symptom_form.html",
+            {"form": form, "patient": patient, **identity_context(patient, request.user)},
+        )
 
     def post(self, request, patient_id):
         if request.user.is_receptionist:
@@ -88,7 +93,9 @@ class SymptomCreateView(ClinicalStaffRequiredMixin, View):
             raise PermissionDenied("Receptionists are not authorized to record ESAS symptom assessments.")
         patient = get_authorized_patient_or_404(request.user, patient_id)
         form = ESASAssessmentForm(request.POST)
-        if form.is_valid():
+        lookalikes = find_lookalikes(patient, user=request.user)
+        identity_error = check_identity_gate(request, patient, lookalikes)
+        if form.is_valid() and not identity_error:
             cd = form.cleaned_data
             scores = {
                 SymptomTypeChoices.PAIN: cd["pain"],
@@ -112,7 +119,15 @@ class SymptomCreateView(ClinicalStaffRequiredMixin, View):
                 request, f"ESAS Symptom evaluation recorded (Total Distress Score: {rec.total_distress_score}/100)."
             )
             return redirect("patients:patient_detail", pk=patient.pk)
-        return render(request, "symptoms/symptom_form.html", {"form": form, "patient": patient})
+        return render(
+            request,
+            "symptoms/symptom_form.html",
+            {
+                "form": form,
+                "patient": patient,
+                **identity_context(patient, request.user, lookalikes=lookalikes, error=identity_error),
+            },
+        )
 
 
 class SymptomTrendJsonView(ClinicalStaffRequiredMixin, View):

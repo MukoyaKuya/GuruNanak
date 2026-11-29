@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+
+{% block title %}Ward Board &amp; Name Alerts - Guru Nanak Hospital HMS{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Ward Board &amp; Name Alerts</h1>
+            <p class="text-xs text-slate-500 mt-0.5">
+                {{ admitted_total }} admitted patient{{ admitted_total|pluralize }} &bull;
+                <strong class="{% if alert_total %}text-red-700{% else %}text-emerald-700{% endif %}">{{ alert_total }} on a ward with a look-alike name</strong>
+            </p>
+        </div>
+        <form method="GET" class="flex items-center gap-2">
+            <select name="ward" class="px-3 py-2 text-xs border border-slate-300 rounded-lg">
+                <option value="">All wards</option>
+                {% for code, label in ward_choices %}
+                <option value="{{ code }}" {% if selected_ward == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="px-4 py-2 text-xs font-bold bg-[#0528E3] text-white rounded-lg">Filter</button>
+        </form>
+    </div>
+
+    {% for ward in wards %}
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <header class="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
+            <h2 class="text-sm font-black text-slate-900">{{ ward.label }}</h2>
+            <div class="flex items-center gap-2 text-[11px]">
+                <span class="text-slate-500">{{ ward.patients|length }} patient{{ ward.patients|length|pluralize }}</span>
+                {% if ward.alert_groups %}
+                <span class="px-2 py-0.5 rounded-md bg-red-600 text-white font-bold uppercase text-[10px]">
+                    {{ ward.alert_groups|length }} name-alert group{{ ward.alert_groups|length|pluralize }}
+                </span>
+                {% endif %}
+            </div>
+        </header>
+
+        {% for group in ward.alert_groups %}
+        <div class="mx-5 mt-4 rounded-xl border-2 border-red-400 bg-red-50 p-3">
+            <p class="text-xs font-black text-red-800 uppercase tracking-wide flex items-center gap-1.5">
+                <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                Alert group {{ forloop.counter }}: similar names on this ward &mdash; check two identifiers every time
+            </p>
+            <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {% for p in group %}
+                <div class="bg-white rounded-lg border border-red-200 p-2.5 text-xs">
+                    <p class="font-black text-slate-900">{{ p.full_name }}</p>
+                    <p class="font-mono text-[#0528E3] font-bold">{{ p.hospice_number }}{% if p.ip_op_number %} &bull; IP {{ p.ip_op_number }}{% endif %}</p>
+                    <p class="text-slate-700"><strong>Bed {{ p.bed_number|default:"?" }}</strong> &bull; {% if p.age %}{{ p.age }} yrs{% else %}age ?{% endif %} &bull; {{ p.get_sex_display }}</p>
+                    <p class="text-slate-500">DOB {{ p.date_of_birth|date:"d/m/Y"|default:"—" }}</p>
+                    {% if p.show_diagnosis %}<p class="text-slate-700 mt-0.5">Dx: {{ p.primary_diagnosis|default:"—" }}</p>{% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+
+        {% if ward.patients %}
+        <div class="overflow-x-auto p-5">
+            <table class="w-full text-left text-xs">
+                <thead class="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                    <tr>
+                        <th class="py-2 pr-3">Bed</th>
+                        <th class="py-2 pr-3">Patient</th>
+                        <th class="py-2 pr-3">Hospital No. / IP</th>
+                        <th class="py-2 pr-3">Age / Sex</th>
+                        <th class="py-2 pr-3">Diagnosis</th>
+                        <th class="py-2">Alert</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-50">
+                    {% for p in ward.patients %}
+                    <tr class="{% if p.alert_group is not None %}bg-red-50{% endif %}">
+                        <td class="py-2 pr-3 font-black text-slate-900">{{ p.bed_number|default:"—" }}</td>
+                        <td class="py-2 pr-3">
+                            <a href="{% url 'patients:patient_detail' p.pk %}" class="font-bold text-slate-900 hover:text-[#0528E3]">{{ p.full_name }}</a>
+                        </td>
+                        <td class="py-2 pr-3 font-mono">{{ p.hospice_number }}{% if p.ip_op_number %} / {{ p.ip_op_number }}{% endif %}</td>
+                        <td class="py-2 pr-3">{% if p.age %}{{ p.age }} yrs{% else %}—{% endif %} &bull; {{ p.get_sex_display }}</td>
+                        <td class="py-2 pr-3">{% if p.show_diagnosis %}{{ p.primary_diagnosis|default:"—" }}{% else %}<span class="text-slate-400">restricted</span>{% endif %}</td>
+                        <td class="py-2">
+                            {% if p.alert_group is not None %}
+                            <span class="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold uppercase">Name alert {{ p.alert_group|add:1 }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="px-5 py-4 text-xs text-slate-400">No patients currently admitted.</p>
+        {% endif %}
+    </section>
+    {% endfor %}
+</div>
+{% endblock %}

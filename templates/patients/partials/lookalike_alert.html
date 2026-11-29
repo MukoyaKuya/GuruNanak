@@ -1,0 +1,53 @@
+{% comment %}
+Look-alike name alert. Context: patient, lookalikes (list of identity.LookalikeMatch).
+{% endcomment %}
+{% if lookalikes %}
+<div id="lookalike-alert" role="alert" class="rounded-2xl border-2 {% if same_ward_lookalikes %}border-red-500 bg-red-50{% else %}border-amber-400 bg-amber-50{% endif %} p-4 space-y-3">
+    <div class="flex items-start gap-3">
+        <i data-lucide="alert-triangle" class="w-6 h-6 shrink-0 {% if same_ward_lookalikes %}text-red-600{% else %}text-amber-600{% endif %}"></i>
+        <div>
+            <p class="text-sm font-black {% if same_ward_lookalikes %}text-red-800{% else %}text-amber-900{% endif %} uppercase tracking-wide">
+                Name alert &mdash; {{ lookalikes|length }} other patient{{ lookalikes|length|pluralize }} with a similar name
+                {% if same_ward_lookalikes %}({{ same_ward_lookalikes|length }} on the same ward){% endif %}
+            </p>
+            <p class="text-xs text-slate-700 mt-0.5">
+                Always confirm identity with <strong>two identifiers</strong> (Hospital No. / IP No. / date of birth) against the wristband before any medication, procedure, sample or note.
+            </p>
+        </div>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <thead class="bg-slate-100 text-[10px] uppercase tracking-wider text-slate-500">
+                <tr>
+                    <th class="px-3 py-2">Identifier</th>
+                    <th class="px-3 py-2 text-[#0528E3]">This patient &mdash; {{ patient.full_name }}</th>
+                    {% for m in lookalikes %}
+                    <th class="px-3 py-2 {% if m.same_ward %}text-red-700{% endif %}">
+                        {% if m.can_view_clinical %}<a href="{% url 'patients:patient_detail' m.patient.pk %}" class="underline">{{ m.patient.full_name }}</a>{% else %}{{ m.patient.full_name }}{% endif %}
+                        {% if m.same_ward %}<span class="ml-1 px-1.5 py-0.5 rounded bg-red-600 text-white text-[9px]">SAME WARD</span>{% endif %}
+                        {% if m.exact_name %}<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-800 text-white text-[9px]">IDENTICAL NAME</span>{% endif %}
+                    </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% with first=lookalikes.0 %}
+                {% for row in first.differences %}
+                <tr>
+                    <td class="px-3 py-1.5 font-semibold text-slate-500 whitespace-nowrap">{{ row.label }}</td>
+                    <td class="px-3 py-1.5 font-bold text-slate-900">{{ row.this_value }}</td>
+                    {% for m in lookalikes %}
+                    {% for d in m.differences %}{% if d.label == row.label %}
+                    <td class="px-3 py-1.5 {% if d.other_value == row.this_value %}text-red-700 font-bold{% else %}text-slate-700{% endif %}">{{ d.other_value }}</td>
+                    {% endif %}{% endfor %}
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+                {% endwith %}
+            </tbody>
+        </table>
+    </div>
+    <p class="text-[10px] text-slate-500">Values shown in red are identical in both patients and <strong>cannot</strong> be used to tell them apart.</p>
+</div>
+{% endif %}

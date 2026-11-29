@@ -61,6 +61,7 @@
     <!-- Main Assessment Form Card -->
     <form method="POST" class="bg-white rounded-xl shadow-2xs border border-slate-200 p-5 sm:p-7 space-y-6">
         {% csrf_token %}
+        {% include "patients/partials/identity_gate.html" %}
 
         <!-- Error Summary Banner -->
         {% if form.errors %}
