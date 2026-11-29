@@ -1,6 +1,6 @@
 # Guru Nanak Hospital Management System (HMS)
 
-A security-hardened, web-based clinical Electronic Medical Record (EMR) and operational platform engineered for Guru Nanak Hospital.
+This is a web-based clinical Electronic Medical Record (EMR) and operational platform engineered for Guru Nanak Hospital built for the ImpactLab Hackathon by 6Man Group.
 
 ---
 
@@ -16,16 +16,16 @@ Guru Nanak Hospital Management System is built as a **modular monolith** optimiz
 - **API Documentation**: OpenAPI 3 with `drf-spectacular` (Swagger & Redoc)
 
 Detailed architectural documentation is available in:
-- 📘 [System Architecture & C4 Design](docs/ARCHITECTURE.md)
-- 🔒 [Security & Compliance Specification](docs/SECURITY.md)
-- 🚀 [Deployment Runbook & Process Guide](docs/DEPLOYMENT.md)
-- 📋 [Developer Contributing Guide](docs/CONTRIBUTING.md)
-- 🔌 [REST API Quickstart Guide](docs/API_QUICKSTART.md)
-- 💡 [Architecture Decision Records (ADRs)](docs/adr/)
+- [System Architecture & C4 Design](docs/ARCHITECTURE.md)
+- [Security & Compliance Specification](docs/SECURITY.md)
+- [Deployment Runbook & Process Guide](docs/DEPLOYMENT.md)
+- [Developer Contributing Guide](docs/CONTRIBUTING.md)
+- [REST API Quickstart Guide](docs/API_QUICKSTART.md)
+- [Architecture Decision Records (ADRs)](docs/adr/)
 
 ---
 
-## 🚀 Quick Start (Local Development)
+## Quick Start (Local Development)
 
 ```bash
 # 1. Clone repository
@@ -52,7 +52,7 @@ python manage.py runserver
 
 ---
 
-## 🧪 Quality Assurance & Testing
+## Quality Assurance & Testing
 
 Run all automated quality checks before submitting PRs:
 
@@ -73,7 +73,7 @@ python manage.py makemigrations --check --dry-run
 
 ---
 
-## 🔐 API & Interactive Schema Documentation
+## API & Interactive Schema Documentation
 
 When running locally with staff authentication:
 - **Swagger UI**: `http://127.0.0.1:8000/api/docs/`
