@@ -27,3 +27,6 @@ e2e/test-results/
 .deslop/
 scratch/
 .vscode/
+
+# Demo video build artefacts
+demo_video/
