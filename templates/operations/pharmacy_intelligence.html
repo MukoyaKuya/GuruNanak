@@ -1,0 +1,558 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Drug Stock, Consumption & Uptake Analytics - Guru Nanak Hospital HMS{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+
+    <!-- ================= 1. TOP COMMAND HEADER ================= -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-[#0528E3] border border-blue-200">
+                    Pharmacy Intelligence & Formulary
+                </span>
+                <span class="text-xs text-slate-400">&bull;</span>
+                <span class="text-xs text-slate-500 font-medium">Live Stock, Consumption & Drug Uptake</span>
+            </div>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight mt-1">Drug Availability, Consumption & Uptake</h1>
+            <p class="text-xs text-slate-500 mt-0.5">
+                Real-time pharmacy inventory levels, consumption velocity, medicine depletion alerts, and therapeutic uptake across Guru Nanak Hospital.
+            </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            <a href="{% url 'operations:pharmacy_dispense' %}"
+               class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition">
+                <i data-lucide="pill" class="w-3.5 h-3.5"></i>
+                <span>Dispense Medicine</span>
+            </a>
+            {% if depleting_count > 0 %}
+            <form method="post" action="{% url 'operations:pharmacy_alert_operations' %}" class="inline">
+                {% csrf_token %}
+                <button type="submit"
+                        data-confirm="Send an urgent medicine depletion alert to Operations Management for all {{ depleting_count }} low-stock drugs?"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#0528E3] hover:bg-[#031B9E] text-white shadow-sm transition cursor-pointer">
+                    <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
+                    <span>Alert Operations ({{ depleting_count }} Low Stock)</span>
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ================= 2. KPI SUMMARY STRIP ================= -->
+    <div class="grid grid-cols-2 lg:grid-cols-6 gap-3.5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Available SKUs</span>
+            <span class="text-2xl font-black text-slate-900 block mt-1">{{ total_skus|intcomma }}</span>
+            <span class="text-[11px] text-emerald-700 font-semibold mt-0.5 block">{{ in_stock_count }} healthy stock</span>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Total Units On Hand</span>
+            <span class="text-2xl font-black text-slate-900 block mt-1">{{ total_units_on_hand|intcomma }}</span>
+            <span class="text-[11px] text-slate-500 mt-0.5 block">Across pharmacy bays</span>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Depletion Alerts</span>
+            <span class="text-2xl font-black text-rose-700 block mt-1">{{ depleting_count }}</span>
+            <span class="text-[11px] text-rose-700 font-semibold mt-0.5 block">{{ critical_count }} critical / urgent</span>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Total Dispensed</span>
+            <span class="text-2xl font-black text-[#0528E3] block mt-1">{{ total_dispensed_units|intcomma }}</span>
+            <span class="text-[11px] text-slate-500 mt-0.5 block">{{ total_dispensed_30d|intcomma }} units (30d)</span>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Active Prescriptions</span>
+            <span class="text-2xl font-black text-slate-900 block mt-1">{{ active_rx_count|intcomma }}</span>
+            <span class="text-[11px] text-slate-500 mt-0.5 block">of {{ total_rx_count|intcomma }} total Rx</span>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Stock Valuation</span>
+            <span class="text-xl font-black text-slate-900 block mt-1 font-mono">KES {{ total_valuation_kes|floatformat:0|intcomma }}</span>
+            <span class="text-[11px] text-amber-700 font-semibold mt-0.5 block">{{ controlled_count }} controlled SKUs</span>
+        </div>
+    </div>
+
+    <!-- ================= 3. MEDICINE DEPLETION ALERTS + ALERT OPERATIONS ================= -->
+    {% if depletion_alerts %}
+    <div class="bg-white rounded-2xl border border-rose-200 shadow-2xs overflow-hidden">
+        <div class="px-5 py-3.5 bg-rose-50/70 border-b border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <h2 class="text-xs font-black uppercase tracking-wider text-rose-800">
+                        Medicine Depletion Alerts ({{ depleting_count }} Items Below Reorder Threshold)
+                    </h2>
+                    <p class="text-[11px] text-slate-600">
+                        Immediate restock visibility — escalate individual medicines or the entire depletion queue directly to Operations Management.
+                    </p>
+                </div>
+            </div>
+            <form method="post" action="{% url 'operations:pharmacy_alert_operations' %}">
+                {% csrf_token %}
+                <button type="submit"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#0528E3] hover:bg-[#031B9E] text-white transition cursor-pointer shrink-0">
+                    <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                    <span>Escalate All to Operations</span>
+                </button>
+            </form>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs divide-y divide-slate-200">
+                <thead class="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <tr>
+                        <th class="px-4 py-2.5">Medicine / SKU</th>
+                        <th class="px-4 py-2.5">Severity</th>
+                        <th class="px-4 py-2.5 text-center">On Hand / Min</th>
+                        <th class="px-4 py-2.5 text-center">30d Usage</th>
+                        <th class="px-4 py-2.5">Suggested Reorder</th>
+                        <th class="px-4 py-2.5">Preferred Vendor</th>
+                        <th class="px-4 py-2.5 text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for alert in depletion_alerts|slice:":8" %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-2.5">
+                            <span class="font-bold text-slate-900 block">{{ alert.item.name }}</span>
+                            <span class="font-mono text-[10px] text-slate-500">{{ alert.item.item_code }} &bull; {{ alert.item.location_bin|default:"Main Store" }}</span>
+                        </td>
+                        <td class="px-4 py-2.5 whitespace-nowrap">
+                            {% if alert.severity == 'OUT_OF_STOCK' %}
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800 border border-red-200">OUT OF STOCK</span>
+                            {% elif alert.severity == 'CRITICAL' %}
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">CRITICAL ({{ alert.ratio_pct }}%)</span>
+                            {% else %}
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">LOW ({{ alert.ratio_pct }}%)</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-2.5 text-center font-mono">
+                            <strong class="text-rose-700">{{ alert.item.quantity_on_hand }}</strong>
+                            <span class="text-slate-400">/ {{ alert.item.minimum_reorder_level }}</span>
+                        </td>
+                        <td class="px-4 py-2.5 text-center font-mono text-slate-700">
+                            {{ alert.dispensed_30d }} units
+                            {% if alert.est_days_left is not None %}
+                            <span class="block text-[10px] text-rose-700 font-bold">~{{ alert.est_days_left }}d left</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-2.5 font-mono text-slate-700">
+                            +{{ alert.shortfall }} {{ alert.item.unit_of_measure }}
+                            <span class="block text-[10px] text-slate-500">Est. KES {{ alert.est_reorder_cost|floatformat:0|intcomma }}</span>
+                        </td>
+                        <td class="px-4 py-2.5 text-slate-700">
+                            {{ alert.item.preferred_vendor.name|default:"Unassigned" }}
+                        </td>
+                        <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                            {% if alert.active_escalation and alert.active_escalation.status == 'PO_CREATED' %}
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-blue-50 text-[#0528E3] border border-blue-200">
+                                <i data-lucide="file-check" class="w-3 h-3"></i>
+                                <span>PO: {{ alert.active_escalation.procurement_order.po_number }}</span>
+                            </span>
+                            {% elif alert.active_escalation and alert.active_escalation.status == 'ACKNOWLEDGED' %}
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200"
+                                  title="{{ alert.active_escalation.resolution_note }}">
+                                <i data-lucide="check" class="w-3 h-3"></i>
+                                <span>Ops Acknowledged</span>
+                            </span>
+                            {% elif alert.active_escalation and alert.active_escalation.status == 'OPEN' %}
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-300">
+                                <i data-lucide="clock" class="w-3 h-3"></i>
+                                <span>Escalated to Ops</span>
+                            </span>
+                            {% else %}
+                            <form method="post" action="{% url 'operations:pharmacy_alert_operations' %}" class="inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="stock_item_id" value="{{ alert.item.pk }}">
+                                <button type="submit"
+                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-rose-50 hover:bg-[#0528E3] text-rose-700 hover:text-white border border-rose-200 transition cursor-pointer">
+                                    <i data-lucide="bell" class="w-3 h-3"></i>
+                                    <span>Alert Operations</span>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ================= 4. ANALYTICS GRAPHS ROW 1: CONSUMPTION & MOST USED DRUGS ================= -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Graph 1: Drug Consumption vs Restock Trend -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 space-y-3">
+            <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                <div>
+                    <h2 class="text-xs font-black uppercase tracking-wider text-slate-900">Drug Consumption vs. Restock Velocity</h2>
+                    <p class="text-[11px] text-slate-500">Monthly units dispensed to patients vs. stock received (6-month trend)</p>
+                </div>
+                <span class="px-2 py-0.5 rounded-md bg-blue-50 text-[#0528E3] text-[10px] font-mono font-bold">6M Trend</span>
+            </div>
+            <div class="relative h-64">
+                <canvas id="consumptionTrendChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Graph 2: Top 10 Most Used / Highest Uptake Drugs -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 space-y-3">
+            <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                <div>
+                    <h2 class="text-xs font-black uppercase tracking-wider text-slate-900">Top 10 Most Used Medicines (Uptake Ranking)</h2>
+                    <p class="text-[11px] text-slate-500">Total prescriptions vs. active ongoing regimens per drug</p>
+                </div>
+                <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-mono font-bold">Top 10</span>
+            </div>
+            <div class="relative h-64">
+                <canvas id="topDrugsChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 5. ANALYTICS GRAPHS ROW 2: CATEGORY, ROUTE & INDICATIONS ================= -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Graph 3: Inventory Units by Category -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 space-y-3">
+            <div class="pb-2 border-b border-slate-100">
+                <h2 class="text-xs font-black uppercase tracking-wider text-slate-900">Stock Mix by Category</h2>
+                <p class="text-[11px] text-slate-500">Available units across pharmacy classifications</p>
+            </div>
+            <div class="relative h-56">
+                <canvas id="categoryMixChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Graph 4: Uptake by Administration Route -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 space-y-3">
+            <div class="pb-2 border-b border-slate-100">
+                <h2 class="text-xs font-black uppercase tracking-wider text-slate-900">Uptake by Administration Route</h2>
+                <p class="text-[11px] text-slate-500">Oral, IV, Subcutaneous & other prescription routes</p>
+            </div>
+            <div class="relative h-56">
+                <canvas id="routeUptakeChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Panel: Top Clinical Indications Driving Drug Uptake -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 space-y-3 flex flex-col justify-between">
+            <div>
+                <div class="pb-2 border-b border-slate-100 mb-3">
+                    <h2 class="text-xs font-black uppercase tracking-wider text-slate-900">Top Indications Driving Uptake</h2>
+                    <p class="text-[11px] text-slate-500">Clinical conditions generating highest prescription volume</p>
+                </div>
+                <div class="space-y-3">
+                    {% for item in top_indications %}
+                    <div>
+                        <div class="flex items-center justify-between text-xs mb-1">
+                            <span class="font-bold text-slate-800 truncate pr-2">{{ item.indication }}</span>
+                            <span class="font-mono text-[11px] text-slate-500 shrink-0"><strong>{{ item.count }}</strong> ({{ item.pct }}%)</span>
+                        </div>
+                        <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                            <div class="h-full rounded-full bg-[#0528E3]" style="width: {{ item.pct }}%;"></div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-xs text-slate-400">No prescription indications recorded yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="pt-3 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
+                <span>Prescription Statuses</span>
+                <span class="font-mono font-bold text-slate-700">{{ active_rx_count }} Active / {{ total_rx_count }} Total</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 6. DETAILED MOST-USED DRUGS UPTAKE TABLE ================= -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+            <div>
+                <h2 class="text-xs font-black uppercase tracking-wider text-slate-900">Detailed Drug Uptake Breakdown (Top 10 Most Prescribed)</h2>
+                <p class="text-[11px] text-slate-500">Utilization share, active patient count, dispensed volume, route, and primary clinical indication</p>
+            </div>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs divide-y divide-slate-200">
+                <thead class="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <tr>
+                        <th class="px-4 py-2.5">#</th>
+                        <th class="px-4 py-2.5">Medication Name</th>
+                        <th class="px-4 py-2.5">Primary Indication</th>
+                        <th class="px-4 py-2.5">Route</th>
+                        <th class="px-4 py-2.5 text-center">Active Rx</th>
+                        <th class="px-4 py-2.5 text-center">Total Rx</th>
+                        <th class="px-4 py-2.5 text-center">Dispensed Units</th>
+                        <th class="px-4 py-2.5 text-right">Uptake Share</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for d in top_drugs_table %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-2.5 font-mono text-slate-400">{{ forloop.counter }}</td>
+                        <td class="px-4 py-2.5 font-bold text-slate-900">{{ d.name }}</td>
+                        <td class="px-4 py-2.5 text-slate-600">{{ d.indication }}</td>
+                        <td class="px-4 py-2.5">
+                            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold">{{ d.route }}</span>
+                        </td>
+                        <td class="px-4 py-2.5 text-center font-mono font-bold text-emerald-700">{{ d.active_rx }}</td>
+                        <td class="px-4 py-2.5 text-center font-mono font-bold text-slate-900">{{ d.total_rx }}</td>
+                        <td class="px-4 py-2.5 text-center font-mono text-[#0528E3] font-bold">{{ d.dispensed_units }}</td>
+                        <td class="px-4 py-2.5 text-right font-mono font-bold text-slate-800">{{ d.uptake_pct }}%</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="px-4 py-8 text-center text-slate-400">No medication uptake data available yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ================= 7. AVAILABLE DRUGS INVENTORY (SEARCHABLE + PAGINATED) ================= -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+                <h2 class="text-xs font-black uppercase tracking-wider text-slate-900">Complete Available Drugs & Pharmacy Stock Register</h2>
+                <p class="text-[11px] text-slate-500">Live inventory balances, 30-day consumption velocity, valuation, and one-click Operations escalation</p>
+            </div>
+
+            <form method="get" class="flex flex-wrap items-center gap-2">
+                <input type="text" name="q" value="{{ search_query }}" placeholder="Search drug, SKU, bin, vendor..."
+                       class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0528E3]">
+                <select name="category" data-auto-submit="true"
+                        class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-800 font-semibold">
+                    <option value="">All Categories</option>
+                    {% for val, lbl in categories %}
+                    <option value="{{ val }}" {% if selected_category == val %}selected{% endif %}>{{ lbl }}</option>
+                    {% endfor %}
+                </select>
+                <select name="stock" data-auto-submit="true"
+                        class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-800 font-semibold">
+                    <option value="" {% if not selected_stock_filter %}selected{% endif %}>All Stock Levels</option>
+                    <option value="low" {% if selected_stock_filter == 'low' %}selected{% endif %}>Low / Depleting Only</option>
+                    <option value="healthy" {% if selected_stock_filter == 'healthy' %}selected{% endif %}>Healthy Stock Only</option>
+                    <option value="controlled" {% if selected_stock_filter == 'controlled' %}selected{% endif %}>Controlled Substances</option>
+                </select>
+                <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#0528E3] text-white cursor-pointer">Filter</button>
+            </form>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs divide-y divide-slate-200">
+                <thead class="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <tr>
+                        <th class="px-4 py-2.5">Drug / SKU</th>
+                        <th class="px-4 py-2.5">Category & Bin</th>
+                        <th class="px-4 py-2.5">Stock Availability</th>
+                        <th class="px-4 py-2.5 text-center">30d Consumed</th>
+                        <th class="px-4 py-2.5 text-right">Unit Cost (KES)</th>
+                        <th class="px-4 py-2.5 text-right">Stock Value (KES)</th>
+                        <th class="px-4 py-2.5 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for item in stock_items %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-2.5">
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-bold text-slate-900">{{ item.name }}</span>
+                                {% if item.is_controlled_substance %}
+                                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-800 border border-amber-200">CTRL</span>
+                                {% endif %}
+                            </div>
+                            <span class="font-mono text-[10px] text-slate-500">{{ item.item_code }} &bull; {{ item.unit_of_measure }}</span>
+                        </td>
+                        <td class="px-4 py-2.5">
+                            <span class="text-slate-700 font-medium block">{{ item.get_category_display }}</span>
+                            <span class="font-mono text-[10px] text-slate-400">{{ item.location_bin|default:"Main Pharmacy" }}</span>
+                        </td>
+                        <td class="px-4 py-2.5 min-w-[160px]">
+                            <div class="flex items-center justify-between text-[11px] mb-1">
+                                <span class="font-mono font-bold {% if item.is_low_stock %}text-rose-700{% else %}text-emerald-700{% endif %}">
+                                    {{ item.quantity_on_hand }} units
+                                </span>
+                                <span class="text-[10px] text-slate-400">Min: {{ item.minimum_reorder_level }}</span>
+                            </div>
+                            <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                <div class="h-full rounded-full {% if item.is_low_stock %}bg-rose-500{% else %}bg-emerald-500{% endif %}"
+                                     style="width: {{ item.fill_pct }}%;"></div>
+                            </div>
+                        </td>
+                        <td class="px-4 py-2.5 text-center font-mono text-slate-700">{{ item.dispensed_30d }}</td>
+                        <td class="px-4 py-2.5 text-right font-mono text-slate-600">{{ item.unit_cost_kes|floatformat:2|intcomma }}</td>
+                        <td class="px-4 py-2.5 text-right font-mono font-bold text-slate-900">{{ item.total_value_kes|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                            {% if item.is_low_stock %}
+                            <form method="post" action="{% url 'operations:pharmacy_alert_operations' %}" class="inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="stock_item_id" value="{{ item.pk }}">
+                                <button type="submit"
+                                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-bold bg-rose-50 hover:bg-[#0528E3] text-rose-700 hover:text-white border border-rose-200 transition cursor-pointer">
+                                    <i data-lucide="bell" class="w-3 h-3"></i>
+                                    <span>Alert Ops</span>
+                                </button>
+                            </form>
+                            {% else %}
+                            <a href="{% url 'operations:pharmacy_dispense' %}?stock_item={{ item.pk }}"
+                               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-bold bg-blue-50/70 hover:bg-[#0528E3] text-[#0528E3] hover:text-white border border-blue-200 transition">
+                                <span>Dispense</span>
+                            </a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="px-4 py-8 text-center text-slate-400">No drugs match your filter criteria.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'components/pagination.html' with item_label='drugs' %}
+    </div>
+
+</div>
+
+<script nonce="{{ csp_nonce }}">
+document.addEventListener('DOMContentLoaded', function() {
+    if (!window.Chart) return;
+    const isDark = document.documentElement.getAttribute('data-theme') === 'black';
+    const tickColor = isDark ? '#94A3B8' : '#475569';
+    const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : '#F1F5F9';
+
+    // 1. Consumption vs Restock Trend
+    const cCtx = document.getElementById('consumptionTrendChart');
+    if (cCtx) {
+        new Chart(cCtx, {
+            type: 'line',
+            data: {
+                labels: {{ consumption_labels_json|safe }},
+                datasets: [
+                    {
+                        label: 'Units Dispensed (Consumption)',
+                        data: {{ dispensed_series_json|safe }},
+                        borderColor: '#FACF07',
+                        backgroundColor: 'rgba(250, 207, 7, 0.16)',
+                        borderWidth: 2.5,
+                        tension: 0.35,
+                        fill: true,
+                        pointRadius: 4,
+                    },
+                    {
+                        label: 'Units Received (Restocked)',
+                        data: {{ received_series_json|safe }},
+                        borderColor: '#1F66FB',
+                        backgroundColor: 'rgba(31, 102, 251, 0.12)',
+                        borderWidth: 2,
+                        tension: 0.35,
+                        fill: true,
+                        pointRadius: 3,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: tickColor, font: { size: 11 } } } },
+                scales: {
+                    x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
+                    y: { beginAtZero: true, ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor } }
+                }
+            }
+        });
+    }
+
+    // 2. Top 10 Most Used Drugs
+    const tCtx = document.getElementById('topDrugsChart');
+    if (tCtx) {
+        new Chart(tCtx, {
+            type: 'bar',
+            data: {
+                labels: {{ top_drugs_labels_json|safe }},
+                datasets: [
+                    {
+                        label: 'Total Prescriptions',
+                        data: {{ top_drugs_rx_json|safe }},
+                        backgroundColor: '#0528E3',
+                        borderRadius: 6,
+                    },
+                    {
+                        label: 'Active Regimens',
+                        data: {{ top_drugs_active_json|safe }},
+                        backgroundColor: '#10B981',
+                        borderRadius: 6,
+                    }
+                ]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: tickColor, font: { size: 11 } } } },
+                scales: {
+                    x: { beginAtZero: true, ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor } },
+                    y: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } }
+                }
+            }
+        });
+    }
+
+    // 3. Stock Mix by Category
+    const catCtx = document.getElementById('categoryMixChart');
+    if (catCtx) {
+        new Chart(catCtx, {
+            type: 'doughnut',
+            data: {
+                labels: {{ cat_labels_json|safe }},
+                datasets: [{
+                    data: {{ cat_units_json|safe }},
+                    backgroundColor: ['#0528E3', '#FACF07', '#10B981', '#8B5CF6', '#F43F5E'],
+                    borderWidth: 0,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '62%',
+                plugins: { legend: { position: 'bottom', labels: { color: tickColor, font: { size: 10 }, boxWidth: 10 } } }
+            }
+        });
+    }
+
+    // 4. Uptake by Route
+    const rCtx = document.getElementById('routeUptakeChart');
+    if (rCtx) {
+        new Chart(rCtx, {
+            type: 'bar',
+            data: {
+                labels: {{ route_labels_json|safe }},
+                datasets: [{
+                    label: 'Prescriptions',
+                    data: {{ route_counts_json|safe }},
+                    backgroundColor: ['#1F66FB', '#10B981', '#FACF07', '#8B5CF6', '#F97316', '#EC4899'],
+                    borderRadius: 6,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
+                    y: { beginAtZero: true, ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor } }
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

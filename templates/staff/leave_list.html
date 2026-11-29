@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Leave Applications & Approvals — Guru Nanak HMS{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2.5">
+                <i data-lucide="calendar-heart" class="w-6 h-6 text-[#0528E3]"></i>
+                <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">
+                    {% if is_manager or is_administrator %}Leave Applications & Approvals{% else %}My Leave Applications{% endif %}
+                </h1>
+            </div>
+            <p class="text-sm text-slate-500 mt-1">
+                Kenya Employment Act 21-day annual leave tracking, relief handover nominations, and Operations Manager approval queue.
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{% url 'staff:dashboard' %}" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition">Workforce Hub</a>
+            <a href="{% url 'staff:roster_list' %}" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition">Duty Roster</a>
+            <a href="{% url 'staff:credential_list' %}" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition">Licenses & HR</a>
+        </div>
+    </div>
+
+    <!-- Top Grid: Leave Balance + Apply Form -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Personal Leave Balance Summary -->
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between space-y-4">
+            <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">My {{ my_balance.year|default:"2026" }} Leave Balance</span>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span class="text-4xl font-black text-[#0528E3]">{% if my_balance %}{{ my_balance.annual_days_remaining }}{% else %}21{% endif %}</span>
+                    <span class="text-sm font-bold text-slate-500">annual days left</span>
+                </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 text-center">
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                    <span class="block text-lg font-black text-slate-900">{% if my_balance %}{{ my_balance.annual_entitlement_days }}{% else %}21{% endif %}</span>
+                    <span class="text-[11px] font-semibold text-slate-500">Entitlement</span>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                    <span class="block text-lg font-black text-slate-900">{% if my_balance %}{{ my_balance.annual_days_used }}{% else %}0{% endif %}</span>
+                    <span class="text-[11px] font-semibold text-slate-500">Annual Used</span>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                    <span class="block text-lg font-black text-slate-900">{% if my_balance %}{{ my_balance.sick_days_used }}{% else %}0{% endif %}</span>
+                    <span class="text-[11px] font-semibold text-slate-500">Sick Used</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Apply for Leave Form -->
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <div class="flex items-center gap-2 mb-4">
+                <i data-lucide="send" class="w-4 h-4 text-[#0528E3]"></i>
+                <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">Submit New Leave Application</h2>
+            </div>
+            <form method="post" action="{% url 'staff:apply_leave' %}" class="space-y-3">
+                {% csrf_token %}
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Leave Type</label>
+                        {{ leave_form.leave_type }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Start Date</label>
+                        {{ leave_form.start_date }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">End Date</label>
+                        {{ leave_form.end_date }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Relief Colleague</label>
+                        {{ leave_form.relief_staff }}
+                    </div>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-3 items-end">
+                    <div class="flex-1 w-full">
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Reason & Handover Notes</label>
+                        {{ leave_form.reason }}
+                    </div>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-[#0528E3] text-white hover:bg-[#0420B8] shadow-xs transition shrink-0 cursor-pointer">
+                        Submit Application
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Status Filter Pills -->
+    <div class="flex flex-wrap items-center gap-2">
+        <a href="{% url 'staff:leave_list' %}" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition {% if not selected_status %}bg-[#0528E3] text-white{% else %}bg-white text-slate-600 border border-slate-200 hover:bg-slate-50{% endif %}">All Requests</a>
+        {% for val, label in status_choices %}
+        <a href="?status={{ val }}" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition {% if selected_status == val %}bg-[#0528E3] text-white{% else %}bg-white text-slate-600 border border-slate-200 hover:bg-slate-50{% endif %}">{{ label }}</a>
+        {% endfor %}
+    </div>
+
+    <!-- Leave Requests Table -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+                <thead class="bg-slate-50">
+                    <tr>
+                        <th class="px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-slate-500">Staff Member</th>
+                        <th class="px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-slate-500">Leave Type & Dates</th>
+                        <th class="px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-slate-500">Relief & Reason</th>
+                        <th class="px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-slate-500">Status</th>
+                        <th class="px-5 py-3.5 text-right text-xs font-bold uppercase tracking-wider text-slate-500">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for req in leave_requests %}
+                    <tr class="hover:bg-slate-50/70 transition">
+                        <td class="px-5 py-3.5">
+                            <p class="font-bold text-slate-900">{{ req.staff_profile.user.display_name }}</p>
+                            <p class="text-xs text-slate-500">{{ req.staff_profile.get_role_display }}</p>
+                        </td>
+                        <td class="px-5 py-3.5 whitespace-nowrap">
+                            <span class="font-bold text-slate-800">{{ req.get_leave_type_display }}</span>
+                            <span class="block text-xs text-slate-500">{{ req.start_date|date:"d M Y" }} &rarr; {{ req.end_date|date:"d M Y" }} ({{ req.total_days }} day{{ req.total_days|pluralize }})</span>
+                        </td>
+                        <td class="px-5 py-3.5 max-w-xs">
+                            <p class="text-xs text-slate-700 line-clamp-2">{{ req.reason }}</p>
+                            {% if req.relief_staff %}
+                            <p class="text-[11px] font-semibold text-[#0528E3] mt-1">Relief: {{ req.relief_staff.user.display_name }}</p>
+                            {% endif %}
+                            {% if req.review_notes %}
+                            <p class="text-[11px] text-slate-500 mt-0.5 italic">Manager note: {{ req.review_notes }}</p>
+                            {% endif %}
+                        </td>
+                        <td class="px-5 py-3.5 whitespace-nowrap">
+                            {% if req.status == 'APPROVED' %}
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Approved</span>
+                            {% elif req.status == 'REJECTED' %}
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">Rejected</span>
+                            {% elif req.status == 'CANCELLED' %}
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">Cancelled</span>
+                            {% else %}
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">Pending</span>
+                            {% endif %}
+                            {% if req.reviewed_by %}
+                            <span class="block text-[11px] text-slate-400 mt-1">By {{ req.reviewed_by.display_name }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                            {% if req.status == 'PENDING' %}
+                                {% if is_manager or is_administrator %}
+                                <div class="inline-flex items-center gap-1.5">
+                                    <form method="post" action="{% url 'staff:review_leave' req.id %}" class="inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="decision" value="approve">
+                                        <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer">Approve</button>
+                                    </form>
+                                    <form method="post" action="{% url 'staff:review_leave' req.id %}" class="inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="decision" value="reject">
+                                        <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">Reject</button>
+                                    </form>
+                                </div>
+                                {% elif req.staff_profile.user_id == request.user.id %}
+                                <form method="post" action="{% url 'staff:cancel_leave' req.id %}" class="inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">Cancel</button>
+                                </form>
+                                {% endif %}
+                            {% else %}
+                                <span class="text-xs text-slate-400">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="px-5 py-12 text-center text-sm text-slate-500">
+                            No leave applications found.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include "components/pagination.html" %}
+    </div>
+</div>
+{% endblock %}

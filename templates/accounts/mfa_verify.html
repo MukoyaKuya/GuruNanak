@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+
+{% block title %}Verify Two-Factor Authentication - Guru Nanak Hospital HMS{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-6">
+    <div class="text-center space-y-1">
+        <div class="w-12 h-12 rounded-2xl bg-blue-50 text-[#0528E3] flex items-center justify-center mx-auto mb-3 border border-blue-100">
+            <i data-lucide="lock" class="w-6 h-6"></i>
+        </div>
+        <h1 class="text-xl font-black text-slate-900">Verify Your Sign-In</h1>
+        <p class="text-xs text-slate-600">Enter the 6-digit code from your authenticator app for <strong class="text-slate-800">{{ user.email }}</strong></p>
+    </div>
+
+    <form method="post" class="space-y-4">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+        <div class="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700">
+            {{ form.non_field_errors }}
+        </div>
+        {% endif %}
+
+        <div id="mfa-totp-group">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5 text-center">6-Digit Authenticator Code</label>
+            {{ form.token }}
+            {% for error in form.token.errors %}<p class="text-xs text-red-600 mt-1 text-center font-medium">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div id="mfa-recovery-group" class="hidden">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5 text-center">10-Character Recovery Code</label>
+            {{ form.recovery_code }}
+            {% for error in form.recovery_code.errors %}<p class="text-xs text-red-600 mt-1 text-center font-medium">{{ error }}</p>{% endfor %}
+        </div>
+
+        <button type="submit" class="w-full rounded-xl bg-[#0528E3] hover:bg-[#001D42] text-white px-4 py-3 text-sm font-bold shadow-sm transition">
+            Verify &amp; Continue
+        </button>
+
+        <div class="text-center pt-2">
+            <button type="button" id="mfa-toggle-mode" class="text-xs text-[#0528E3] hover:underline font-bold cursor-pointer">
+                Lost access? Use a Recovery Code
+            </button>
+        </div>
+    </form>
+</div>
+
+<script nonce="{{ csp_nonce }}">
+(function() {
+    let useRecovery = false;
+    const totpGroup = document.getElementById('mfa-totp-group');
+    const recoveryGroup = document.getElementById('mfa-recovery-group');
+    const toggleBtn = document.getElementById('mfa-toggle-mode');
+    if (!totpGroup || !recoveryGroup || !toggleBtn) return;
+
+    const totpInput = totpGroup.querySelector('input');
+    const recInput = recoveryGroup.querySelector('input');
+    const totpReq = totpInput ? totpInput.required : false;
+    const recReq = recInput ? recInput.required : false;
+
+    function sync() {
+        totpGroup.classList.toggle('hidden', useRecovery);
+        recoveryGroup.classList.toggle('hidden', !useRecovery);
+        if (totpInput) {
+            totpInput.required = !useRecovery && totpReq;
+            if (useRecovery) totpInput.value = '';
+        }
+        if (recInput) {
+            recInput.required = useRecovery && recReq;
+            if (!useRecovery) recInput.value = '';
+        }
+        toggleBtn.textContent = useRecovery ? 'Use Authenticator Code instead' : 'Lost access? Use a Recovery Code';
+    }
+
+    toggleBtn.addEventListener('click', function() {
+        useRecovery = !useRecovery;
+        sync();
+        const activeInput = useRecovery ? recInput : totpInput;
+        if (activeInput && typeof activeInput.focus === 'function') activeInput.focus();
+    });
+    sync();
+})();
+</script>
+{% endblock %}

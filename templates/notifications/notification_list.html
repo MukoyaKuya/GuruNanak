@@ -1,0 +1,471 @@
+{% extends 'base.html' %}
+
+{% block title %}System Alerts & Notifications - Guru Nanak Hospital HMS{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6">
+
+    <!-- Page Header & Global Actions -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
+                <i data-lucide="bell" class="w-6 h-6 text-[#0528E3]"></i>
+                <span>System Alerts & Notifications</span>
+            </h1>
+            <p class="text-xs text-slate-500 mt-1">Care plan reviews due, patient registrations, urgent triage notices, and clinical alerts.</p>
+        </div>
+        
+        <div class="flex items-center space-x-2">
+            {% if notifications %}
+            <form method="POST" action="{% url 'notifications:notification_mark_all_read' %}">
+                {% csrf_token %}
+                <button type="submit" class="px-3.5 py-2 text-xs font-bold bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl shadow-xs transition cursor-pointer flex items-center gap-1.5">
+                    <i data-lucide="check-check" class="w-3.5 h-3.5 text-emerald-600"></i>
+                    <span>Mark All Read</span>
+                </button>
+            </form>
+
+            <button type="button" 
+                    id="notif-clear-all-btn"
+                    class="px-3.5 py-2 text-xs font-bold bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 rounded-xl shadow-xs transition cursor-pointer flex items-center gap-1.5">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5 text-rose-600"></i>
+                <span>Clear All</span>
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Main Card Container -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        
+        <!-- Selection Controls & Bulk Actions Header Bar -->
+        {% if notifications %}
+        <div class="p-3.5 sm:p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center space-x-3">
+                <label class="flex items-center space-x-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
+                    <input type="checkbox" 
+                           id="notif-select-all"
+                           class="w-4 h-4 rounded text-[#0528E3] focus:ring-[#0528E3] border-slate-300 cursor-pointer">
+                    <span>Select All (<span id="notif-total-count">{{ notifications|length }}</span>)</span>
+                </label>
+                
+                <span id="notif-selected-badge"
+                      class="hidden px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#0528E3] text-white">
+                    <span id="notif-selected-count">0</span> selected
+                </span>
+            </div>
+
+            <!-- Bulk Action Form -->
+            <form method="POST" action="{% url 'notifications:notification_bulk_action' %}" id="notif-bulk-form" class="flex items-center space-x-2">
+                {% csrf_token %}
+                <div id="notif-bulk-hidden-ids"></div>
+
+                <div id="notif-bulk-actions" class="hidden flex items-center space-x-2">
+                    <button type="submit" name="action" value="mark_read"
+                            class="px-3 py-1.5 text-xs font-bold bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg shadow-xs transition cursor-pointer flex items-center gap-1">
+                        <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600"></i>
+                        <span>Mark Read</span>
+                    </button>
+
+                    <button type="button" 
+                            id="notif-bulk-delete-btn"
+                            class="px-3 py-1.5 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-lg shadow-xs transition cursor-pointer flex items-center gap-1">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        <span>Delete (<span id="notif-bulk-delete-count">0</span>)</span>
+                    </button>
+
+                    <button type="button" id="notif-cancel-selection" class="text-xs text-slate-400 hover:text-slate-600 font-medium px-1 cursor-pointer">
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+        {% endif %}
+
+        <!-- Notifications List -->
+        <div class="divide-y divide-slate-100">
+            {% for notif in notifications %}
+            <div class="p-4 sm:p-5 flex items-start justify-between gap-3 {% if not notif.is_read %}bg-blue-50/40{% else %}hover:bg-slate-50{% endif %} transition group">
+                
+                <!-- Checkbox & Content -->
+                <div class="flex items-start space-x-3.5 flex-1 min-w-0">
+                    <div class="pt-1">
+                        <input type="checkbox" 
+                               value="{{ notif.pk }}" 
+                               class="notif-row-checkbox w-4 h-4 rounded text-[#0528E3] focus:ring-[#0528E3] border-slate-300 cursor-pointer">
+                    </div>
+
+                    <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5
+                        {% if not notif.is_read %}bg-[#0528E3] text-white shadow-sm{% else %}bg-slate-100 text-slate-500{% endif %}">
+                        <i data-lucide="bell" class="w-4 h-4"></i>
+                    </div>
+
+                    <div class="flex-1 min-w-0 cursor-pointer"
+                         data-open-notif-detail="true"
+                         data-notif-id="{{ notif.pk }}"
+                         data-notif-title="{{ notif.title }}"
+                         data-notif-message="{{ notif.message }}"
+                         data-notif-time="{{ notif.created_at|date:'d M Y, H:i' }}"
+                         data-notif-type="{{ notif.get_notification_type_display }}"
+                         data-notif-link="{{ notif.link_url }}">
+                        <div class="flex items-center gap-2">
+                            <h3 class="text-sm font-bold text-slate-900 group-hover:text-[#0528E3] transition leading-snug">{{ notif.title }}</h3>
+                            {% if not notif.is_read %}
+                            <span class="w-2 h-2 rounded-full bg-red-600 shrink-0"></span>
+                            {% endif %}
+                        </div>
+                        <p class="text-xs text-slate-600 mt-1 leading-relaxed line-clamp-2">{{ notif.message }}</p>
+                        <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-2 font-medium">
+                            <span>{{ notif.created_at|date:"d M Y H:i" }} ({{ notif.created_at|timesince }} ago)</span>
+                            <span>&bull;</span>
+                            <span class="uppercase tracking-wider text-[10px] font-bold text-slate-500">{{ notif.get_notification_type_display }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Row Actions -->
+                <div class="flex items-center space-x-1.5 shrink-0 pt-0.5">
+                    <button type="button"
+                            data-open-notif-detail="true"
+                            data-notif-id="{{ notif.pk }}"
+                            data-notif-title="{{ notif.title }}"
+                            data-notif-message="{{ notif.message }}"
+                            data-notif-time="{{ notif.created_at|date:'d M Y, H:i' }}"
+                            data-notif-type="{{ notif.get_notification_type_display }}"
+                            data-notif-link="{{ notif.link_url }}"
+                            class="px-2.5 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer"
+                            title="View details">
+                        View
+                    </button>
+                    
+                    <button type="button" 
+                            data-delete-single-notif="true"
+                            data-notif-id="{{ notif.pk }}"
+                            data-notif-title="{{ notif.title }}"
+                            class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                            title="Delete notification">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+            {% empty %}
+            <div class="p-12 text-center text-xs text-slate-400 space-y-2">
+                <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                    <i data-lucide="bell-off" class="w-6 h-6"></i>
+                </div>
+                <p class="font-bold text-sm text-slate-700">No notifications</p>
+                <p class="text-slate-400">Your notification inbox is clear.</p>
+            </div>
+            {% endfor %}
+        </div>
+
+    </div>
+
+    <!-- Notification Detail Modal -->
+    <div id="notif-detail-modal"
+         data-modal-root="true"
+         class="hidden fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+         role="dialog" 
+         aria-modal="true">
+        <div class="relative z-10 bg-white rounded-2xl text-left overflow-hidden shadow-2xl max-w-lg w-full border border-slate-200">
+            
+            <!-- Modal Header -->
+            <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div class="flex items-center space-x-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-[#0528E3] text-white flex items-center justify-center">
+                        <i data-lucide="bell" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">Notification Details</h3>
+                        <span id="notif-list-modal-type" class="text-[10px] font-semibold text-[#0528E3] uppercase tracking-wider">Clinical Alert</span>
+                    </div>
+                </div>
+                <button type="button" data-close-modal="#notif-detail-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition cursor-pointer" aria-label="Close modal">
+                    <i data-lucide="x" class="w-4 h-4 pointer-events-none"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="px-6 py-5 space-y-4">
+                <div>
+                    <h4 id="notif-list-modal-title" class="text-base font-extrabold text-slate-900 leading-snug"></h4>
+                    <span class="text-[11px] text-slate-400 mt-1 block font-medium flex items-center gap-1.5">
+                        <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                        <span id="notif-list-modal-time"></span>
+                    </span>
+                </div>
+
+                <div id="notif-list-modal-message" class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line"></div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+                <button type="button" 
+                        id="notif-list-modal-delete"
+                        data-notif-id=""
+                        data-notif-title=""
+                        class="px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer flex items-center gap-1">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span>Delete</span>
+                </button>
+
+                <div class="flex items-center space-x-2">
+                    <a id="notif-list-modal-link"
+                       href="#"
+                       class="hidden px-4 py-2 text-xs font-bold bg-[#0528E3] hover:bg-[#031B9E] text-white rounded-xl transition">
+                        Open Record &rarr;
+                    </a>
+                    <button type="button" 
+                            data-close-modal="#notif-detail-modal"
+                            class="px-4 py-2 text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl transition cursor-pointer">
+                        Close
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="notif-delete-modal"
+         data-modal-root="true"
+         class="hidden fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+         role="dialog" 
+         aria-modal="true">
+        <div class="relative z-10 bg-white rounded-2xl text-left overflow-hidden shadow-2xl max-w-md w-full border border-slate-200 p-6 space-y-4">
+            
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">Confirm Deletion</h3>
+                    <p class="text-xs text-slate-500">This action cannot be undone.</p>
+                </div>
+            </div>
+
+            <p class="text-xs sm:text-sm text-slate-600">
+                Are you sure you want to delete <span id="notif-delete-target-title" class="font-bold text-slate-900"></span>?
+            </p>
+
+            <!-- Single Delete Form -->
+            <form id="notif-form-single" method="POST" action="#" class="hidden flex items-center justify-end space-x-2 pt-2">
+                {% csrf_token %}
+                <button type="button" data-close-modal="#notif-delete-modal" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer">
+                    Cancel
+                </button>
+                <button type="submit" class="px-4 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-xs transition cursor-pointer flex items-center gap-1.5">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span>Delete</span>
+                </button>
+            </form>
+
+            <!-- Bulk Delete Form -->
+            <form id="notif-form-bulk" method="POST" action="{% url 'notifications:notification_bulk_action' %}" class="hidden flex items-center justify-end space-x-2 pt-2">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="delete">
+                <div id="notif-modal-bulk-hidden-ids"></div>
+                <button type="button" data-close-modal="#notif-delete-modal" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer">
+                    Cancel
+                </button>
+                <button type="submit" class="px-4 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-xs transition cursor-pointer flex items-center gap-1.5">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span>Delete Selected</span>
+                </button>
+            </form>
+
+            <!-- Clear All Form -->
+            <form id="notif-form-all" method="POST" action="{% url 'notifications:notification_bulk_action' %}" class="hidden flex items-center justify-end space-x-2 pt-2">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="delete_all">
+                <button type="button" data-close-modal="#notif-delete-modal" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer">
+                    Cancel
+                </button>
+                <button type="submit" class="px-4 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-xs transition cursor-pointer flex items-center gap-1.5">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span>Clear All</span>
+                </button>
+            </form>
+
+        </div>
+    </div>
+
+</div>
+
+<script nonce="{{ csp_nonce }}">
+(function() {
+    const selectAllEl = document.getElementById('notif-select-all');
+    const selectedBadge = document.getElementById('notif-selected-badge');
+    const selectedCountEl = document.getElementById('notif-selected-count');
+    const bulkActionsEl = document.getElementById('notif-bulk-actions');
+    const bulkDeleteCountEl = document.getElementById('notif-bulk-delete-count');
+    const bulkHiddenIdsEl = document.getElementById('notif-bulk-hidden-ids');
+    const cancelSelectionBtn = document.getElementById('notif-cancel-selection');
+    const bulkDeleteBtn = document.getElementById('notif-bulk-delete-btn');
+    const clearAllBtn = document.getElementById('notif-clear-all-btn');
+
+    const detailModal = document.getElementById('notif-detail-modal');
+    const modalTypeEl = document.getElementById('notif-list-modal-type');
+    const modalTitleEl = document.getElementById('notif-list-modal-title');
+    const modalTimeEl = document.getElementById('notif-list-modal-time');
+    const modalMsgEl = document.getElementById('notif-list-modal-message');
+    const modalLinkEl = document.getElementById('notif-list-modal-link');
+    const modalDeleteBtn = document.getElementById('notif-list-modal-delete');
+
+    const deleteModal = document.getElementById('notif-delete-modal');
+    const deleteTitleEl = document.getElementById('notif-delete-target-title');
+    const formSingle = document.getElementById('notif-form-single');
+    const formBulk = document.getElementById('notif-form-bulk');
+    const formAll = document.getElementById('notif-form-all');
+    const modalBulkHiddenIdsEl = document.getElementById('notif-modal-bulk-hidden-ids');
+
+    function getSelectedIds() {
+        const ids = [];
+        document.querySelectorAll('.notif-row-checkbox:checked').forEach(function(cb) {
+            if (cb.value) ids.push(cb.value);
+        });
+        return ids;
+    }
+
+    function populateHiddenIds(container, ids) {
+        if (!container) return;
+        container.textContent = '';
+        ids.forEach(function(id) {
+            const inp = document.createElement('input');
+            inp.type = 'hidden';
+            inp.name = 'selected_ids';
+            inp.value = id;
+            container.appendChild(inp);
+        });
+    }
+
+    function syncSelection() {
+        const allBoxes = document.querySelectorAll('.notif-row-checkbox');
+        const selected = getSelectedIds();
+        const count = selected.length;
+        if (selectAllEl) {
+            selectAllEl.checked = allBoxes.length > 0 && count === allBoxes.length;
+        }
+        if (selectedBadge) selectedBadge.classList.toggle('hidden', count === 0);
+        if (selectedCountEl) selectedCountEl.textContent = String(count);
+        if (bulkActionsEl) bulkActionsEl.classList.toggle('hidden', count === 0);
+        if (bulkDeleteCountEl) bulkDeleteCountEl.textContent = String(count);
+        populateHiddenIds(bulkHiddenIdsEl, selected);
+    }
+
+    function openDeleteModal(mode, singleId, titleText) {
+        if (deleteTitleEl) deleteTitleEl.textContent = titleText || 'this notification';
+        if (formSingle) formSingle.classList.toggle('hidden', mode !== 'single');
+        if (formBulk) formBulk.classList.toggle('hidden', mode !== 'bulk');
+        if (formAll) formAll.classList.toggle('hidden', mode !== 'all');
+        if (mode === 'single' && formSingle && singleId) {
+            formSingle.setAttribute('action', '/notifications/' + singleId + '/delete/');
+        }
+        if (mode === 'bulk') {
+            populateHiddenIds(modalBulkHiddenIdsEl, getSelectedIds());
+        }
+        if (deleteModal) {
+            deleteModal.classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+    }
+
+    if (selectAllEl) {
+        selectAllEl.addEventListener('change', function() {
+            const checked = selectAllEl.checked;
+            document.querySelectorAll('.notif-row-checkbox').forEach(function(cb) {
+                cb.checked = checked;
+            });
+            syncSelection();
+        });
+    }
+
+    document.addEventListener('change', function(evt) {
+        const target = evt.target;
+        if (target instanceof Element && target.classList.contains('notif-row-checkbox')) {
+            syncSelection();
+        }
+    });
+
+    if (cancelSelectionBtn) {
+        cancelSelectionBtn.addEventListener('click', function() {
+            document.querySelectorAll('.notif-row-checkbox').forEach(function(cb) { cb.checked = false; });
+            syncSelection();
+        });
+    }
+
+    if (bulkDeleteBtn) {
+        bulkDeleteBtn.addEventListener('click', function() {
+            const count = getSelectedIds().length;
+            if (count === 0) return;
+            openDeleteModal('bulk', '', count + ' selected notification(s)');
+        });
+    }
+
+    if (clearAllBtn) {
+        clearAllBtn.addEventListener('click', function() {
+            if (!document.querySelector('.notif-row-checkbox')) return;
+            openDeleteModal('all', '', 'ALL notifications');
+        });
+    }
+
+    if (modalDeleteBtn) {
+        modalDeleteBtn.addEventListener('click', function() {
+            if (detailModal) detailModal.classList.add('hidden');
+            openDeleteModal(
+                'single',
+                modalDeleteBtn.getAttribute('data-notif-id') || '',
+                modalDeleteBtn.getAttribute('data-notif-title') || 'this notification'
+            );
+        });
+    }
+
+    document.addEventListener('click', function(evt) {
+        const target = evt.target;
+        if (!(target instanceof Element)) return;
+
+        const detailTrigger = target.closest('[data-open-notif-detail="true"]');
+        if (detailTrigger) {
+            const id = detailTrigger.getAttribute('data-notif-id') || '';
+            const title = detailTrigger.getAttribute('data-notif-title') || '';
+            const message = detailTrigger.getAttribute('data-notif-message') || '';
+            const time = detailTrigger.getAttribute('data-notif-time') || '';
+            const type = detailTrigger.getAttribute('data-notif-type') || 'Clinical Alert';
+            const link = (detailTrigger.getAttribute('data-notif-link') || '').trim();
+
+            if (modalTypeEl) modalTypeEl.textContent = type || 'Clinical Alert';
+            if (modalTitleEl) modalTitleEl.textContent = title;
+            if (modalTimeEl) modalTimeEl.textContent = time;
+            if (modalMsgEl) modalMsgEl.textContent = message;
+            if (modalDeleteBtn) {
+                modalDeleteBtn.setAttribute('data-notif-id', id);
+                modalDeleteBtn.setAttribute('data-notif-title', title);
+            }
+            if (modalLinkEl) {
+                if (link.startsWith('/') && !link.startsWith('//')) {
+                    modalLinkEl.setAttribute('href', link);
+                    modalLinkEl.classList.remove('hidden');
+                } else {
+                    modalLinkEl.setAttribute('href', '#');
+                    modalLinkEl.classList.add('hidden');
+                }
+            }
+            if (detailModal) {
+                detailModal.classList.remove('hidden');
+                if (window.lucide) lucide.createIcons();
+            }
+            return;
+        }
+
+        const singleDelTrigger = target.closest('[data-delete-single-notif="true"]');
+        if (singleDelTrigger) {
+            openDeleteModal(
+                'single',
+                singleDelTrigger.getAttribute('data-notif-id') || '',
+                singleDelTrigger.getAttribute('data-notif-title') || 'this notification'
+            );
+        }
+    });
+})();
+</script>
+{% endblock %}

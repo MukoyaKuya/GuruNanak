@@ -1,0 +1,52 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Super Admin Sign In | Guru Nanak Hospital HMS</title>
+    <link rel="stylesheet" href="{% static 'css/custom.css' %}">
+</head>
+
+<body class="error-page admin-login-page">
+    <a href="#main" class="skip-link">Skip to content</a>
+    <main id="main" class="error-card admin-login-card">
+        <img src="{% static 'images/logo.svg' %}" alt="Guru Nanak Hospital" class="error-logo">
+        <p class="error-kicker">Super Admin</p>
+        <h1>Sign in</h1>
+
+        {% if user.is_authenticated and not user.is_staff %}
+        <p class="error-meta">Access restricted to Super Admins. Please sign in.</p>
+        {% endif %}
+
+        {% if form.errors and not form.non_field_errors %}
+        <p class="form-error">Invalid email or password.</p>
+        {% elif form.non_field_errors %}
+        <p class="form-error">{{ form.non_field_errors.0 }}</p>
+        {% endif %}
+
+        <form method="POST" action="{{ app_path }}" class="admin-login-form">
+            {% csrf_token %}
+            <label for="id_username">Email or Username</label>
+            <input type="text" name="username" id="id_username" required autofocus
+                value="{{ form.username.value|default:'' }}" autocomplete="username">
+
+            <label for="id_password">Password</label>
+            <input type="password" name="password" id="id_password" required autocomplete="current-password">
+
+            {% if next %}
+            <input type="hidden" name="next" value="{{ next }}">
+            {% endif %}
+
+            <button type="submit">Sign In</button>
+        </form>
+
+        <p class="error-actions">
+            <a href="{% url 'reporting:clinical_dashboard' %}">Clinical Dashboard</a>
+            <a href="{% url 'accounts:login' %}">Staff Portal</a>
+        </p>
+    </main>
+</body>
+
+</html>

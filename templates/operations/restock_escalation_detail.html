@@ -1,0 +1,206 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Restock Escalation: {{ item.name }} - Guru Nanak Hospital HMS{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-5">
+
+    <!-- Top Breadcrumb & Status -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <a href="{% url 'operations:restock_escalation_list' %}" class="text-xs font-semibold text-[#0528E3] hover:underline inline-flex items-center gap-1 mb-1">
+                <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back to Restock Escalations Queue
+            </a>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Pharmacy Depletion Escalation</h1>
+            <p class="text-xs text-slate-500 mt-0.5">
+                Escalated by <strong>{{ escalation.escalated_by.display_name|default:"Pharmacy Staff" }}</strong> on {{ escalation.created_at|date:"d M Y, H:i" }}
+            </p>
+        </div>
+
+        <div>
+            {% if escalation.status == 'OPEN' %}
+            <span class="px-3 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-rose-100 text-rose-800 border border-rose-200">
+                Open &bull; Action Required
+            </span>
+            {% elif escalation.status == 'PO_CREATED' %}
+            <span class="px-3 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-blue-100 text-blue-800 border border-blue-200">
+                PO Created ({{ escalation.procurement_order.po_number }})
+            </span>
+            {% elif escalation.status == 'ACKNOWLEDGED' %}
+            <span class="px-3 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-200">
+                Acknowledged
+            </span>
+            {% else %}
+            <span class="px-3 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
+                Resolved / Restocked
+            </span>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Drug Live Context Card -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
+            <div>
+                <span class="font-mono text-xs font-bold text-[#0528E3]">{{ item.item_code }}</span>
+                <h2 class="text-lg font-black text-slate-900">{{ item.name }}</h2>
+                <p class="text-xs text-slate-500">
+                    {{ item.get_category_display }} &bull; Unit: {{ item.unit_of_measure }} &bull; Bin: {{ item.location_bin|default:"Main Pharmacy" }}
+                </p>
+            </div>
+            <div class="text-left sm:text-right">
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">Unit Cost</span>
+                <span class="text-lg font-black font-mono text-slate-900">KES {{ item.unit_cost_kes|floatformat:2|intcomma }}</span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div class="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200">
+                <span class="text-[10px] font-bold uppercase text-rose-700 block">Current Live Stock</span>
+                <span class="text-xl font-black font-mono text-rose-800 block mt-0.5">{{ item.quantity_on_hand }}</span>
+                <span class="text-[11px] text-slate-600">Reorder min: {{ item.minimum_reorder_level }}</span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <span class="text-[10px] font-bold uppercase text-slate-500 block">30-Day Consumption</span>
+                <span class="text-xl font-black font-mono text-slate-900 block mt-0.5">{{ dispensed_30d }} units</span>
+                <span class="text-[11px] text-slate-500">
+                    {% if est_days_left is not None %}~{{ est_days_left }} days of supply left{% else %}No recent dispense rate{% endif %}
+                </span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-blue-50/60 border border-blue-200">
+                <span class="text-[10px] font-bold uppercase text-[#0528E3] block">Suggested Reorder</span>
+                <span class="text-xl font-black font-mono text-[#0528E3] block mt-0.5">+{{ suggested_qty }}</span>
+                <span class="text-[11px] text-slate-600">Est. KES {{ est_cost|floatformat:0|intcomma }}</span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <span class="text-[10px] font-bold uppercase text-slate-500 block">Preferred Supplier</span>
+                <span class="text-sm font-bold text-slate-900 block mt-1 truncate">{{ item.preferred_vendor.name|default:"Unassigned" }}</span>
+                <span class="text-[11px] text-slate-500">{{ item.preferred_vendor.phone_number|default:"Select vendor below" }}</span>
+            </div>
+        </div>
+
+        {% if escalation.pharmacist_note %}
+        <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-slate-800">
+            <strong class="text-amber-800">Pharmacist Note:</strong> {{ escalation.pharmacist_note }}
+        </div>
+        {% endif %}
+
+        {% if escalation.procurement_order %}
+        <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span>
+                <strong class="text-emerald-800">Linked Purchase Order:</strong>
+                <span class="font-mono font-bold">{{ escalation.procurement_order.po_number }}</span>
+                via {{ escalation.procurement_order.vendor.name }} ({{ escalation.procurement_order.get_status_display }})
+            </span>
+            <a href="{% url 'operations:procurement_detail' escalation.procurement_order.pk %}"
+               class="px-3 py-1.5 rounded-lg bg-[#0528E3] text-white font-bold text-xs">
+                Open Purchase Order &rarr;
+            </a>
+        </div>
+        {% endif %}
+
+        {% if escalation.resolution_note %}
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+            <strong>Operations Response ({{ escalation.handled_by.display_name|default:"Operations" }}):</strong> {{ escalation.resolution_note }}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- 3 Direct Operations Actions -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+        <!-- ACTION A: 1-Click Create Purchase Order -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 space-y-4">
+            <div class="flex items-center gap-2 pb-2.5 border-b border-slate-100">
+                <div class="w-8 h-8 rounded-xl bg-blue-50 text-[#0528E3] flex items-center justify-center">
+                    <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <h3 class="text-xs font-black uppercase tracking-wider text-slate-900">Option 1: Create Purchase Order (1-Click)</h3>
+                    <p class="text-[11px] text-slate-500">Auto-creates approved PO & notifies Pharmacist with PO number</p>
+                </div>
+            </div>
+
+            <form method="post" action="{% url 'operations:restock_escalation_create_po' escalation.pk %}" class="space-y-3.5">
+                {% csrf_token %}
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Supplier / Vendor *</label>
+                    <select name="vendor_id" required class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white text-slate-900 font-semibold">
+                        {% for v in vendors %}
+                        <option value="{{ v.pk }}" {% if item.preferred_vendor_id == v.pk %}selected{% endif %}>{{ v.name }} ({{ v.code }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Reorder Quantity *</label>
+                        <input type="number" name="quantity" min="1" value="{{ suggested_qty }}" required
+                               class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white text-slate-900 font-mono font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Unit Cost (KES)</label>
+                        <input type="text" value="KES {{ item.unit_cost_kes|floatformat:2|intcomma }}" readonly
+                               class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-100 text-slate-700 font-mono">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">PO Note (Optional)</label>
+                    <input type="text" name="note" placeholder="e.g. Urgent pharmacy replenishment"
+                           class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white text-slate-900">
+                </div>
+                <button type="submit"
+                        class="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-[#0528E3] hover:bg-[#031B9E] text-white shadow-sm transition cursor-pointer flex items-center justify-center gap-1.5">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    <span>Create Approved PO & Notify Pharmacist</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- ACTION B & C: Receive Stock Immediately + Acknowledge / Reply -->
+        <div class="space-y-4">
+            <!-- Option 2: Receive Stock Immediately -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 space-y-3">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                        <i data-lucide="package-plus" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-xs font-black uppercase tracking-wider text-slate-900">Option 2: Receive Stock Immediately</h3>
+                        <p class="text-[11px] text-slate-500">Stock already arrived? Log delivery and auto-resolve this alert</p>
+                    </div>
+                </div>
+                <a href="{% url 'operations:stock_receive' %}?stock_item={{ item.pk }}&qty={{ suggested_qty }}"
+                   class="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition flex items-center justify-center gap-1.5">
+                    <i data-lucide="truck" class="w-4 h-4"></i>
+                    <span>Open Receive Stock (Pre-filled for {{ item.item_code }})</span>
+                </a>
+            </div>
+
+            <!-- Option 3: Acknowledge / Reply -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 space-y-3">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                        <i data-lucide="message-square" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-xs font-black uppercase tracking-wider text-slate-900">Option 3: Acknowledge & Reply to Pharmacist</h3>
+                        <p class="text-[11px] text-slate-500">Send a status update back without creating a duplicate PO</p>
+                    </div>
+                </div>
+                <form method="post" action="{% url 'operations:restock_escalation_acknowledge' escalation.pk %}" class="space-y-2.5">
+                    {% csrf_token %}
+                    <textarea name="resolution_note" rows="2" required
+                              placeholder="e.g. Delivery already in transit from KEMSA, expected tomorrow at 10 AM."
+                              class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white text-slate-900"></textarea>
+                    <button type="submit"
+                            class="w-full py-2 px-4 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition cursor-pointer">
+                        Send Update to Pharmacist
+                    </button>
+                </form>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

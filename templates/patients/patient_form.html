@@ -1,0 +1,1122 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if is_create %}Register New Patient{% else %}Edit Patient {{ form.instance.full_name }}{% endif %} - Guru Nanak Hospital HMS{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-5">
+    <div class="flex items-center justify-between">
+        <div>
+            <a href="{% if is_create %}{% url 'patients:patient_list' %}{% else %}{% url 'patients:patient_detail' form.instance.pk %}{% endif %}" class="text-xs font-semibold text-[#0528E3] hover:text-[#031B9E] flex items-center mb-1">
+                <i data-lucide="arrow-left" class="w-3.5 h-3.5 mr-1"></i> Back to Patient Directory
+            </a>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">
+                {% if is_create %}Register New Patient{% else %}Edit Demographics: {{ form.instance.full_name }}{% endif %}
+            </h1>
+            <p class="text-xs text-slate-500 mt-0.5">Enter complete demographic, geographic location, medical history, next of kin, and clinical details.</p>
+        </div>
+    </div>
+
+    <!-- Unified Card: Connected Tab Navigation + Form Body -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <!-- Tabbed Navigation Bar -->
+        <div id="patient-form-tabs" class="flex flex-wrap border-b border-slate-200 bg-slate-50/80 px-6 pt-3.5 gap-6 text-xs font-bold">
+            <button type="button" data-tab-btn="general"
+                    class="pb-3 border-b-2 border-[#0528E3] text-[#0528E3] transition flex items-center space-x-2 cursor-pointer">
+                <i data-lucide="user" class="w-4 h-4"></i>
+                <span>1. General Patient Data</span>
+            </button>
+
+            {% if clinical_access %}
+            <button type="button" data-tab-btn="medical"
+                    class="pb-3 border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition flex items-center space-x-2 cursor-pointer">
+                <i data-lucide="activity" class="w-4 h-4 text-[#991B1B]"></i>
+                <span>2. Medical Information & History</span>
+            </button>
+            {% endif %}
+
+            <button type="button" data-tab-btn="caregivers"
+                    class="pb-3 border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition flex items-center space-x-2 cursor-pointer">
+                <i data-lucide="users" class="w-4 h-4 text-cyan-700"></i>
+                <span>{% if clinical_access %}3.{% else %}2.{% endif %} Next of Kin & Caregivers Circle</span>
+            </button>
+        </div>
+
+        <form method="POST" id="patient-registration-form" class="p-6 md:p-7 space-y-6">
+        {% csrf_token %}
+
+        {% if form.errors %}
+        <div id="patient-form-errors" class="p-4 bg-rose-50 border border-rose-300 rounded-xl text-xs text-rose-900 shadow-2xs">
+            <div class="flex items-center space-x-2 mb-1.5">
+                <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600 flex-shrink-0"></i>
+                <p class="font-bold">Please fix the highlighted required field(s) below:</p>
+            </div>
+            <ul class="list-disc pl-5 space-y-1">
+                {% for error in form.non_field_errors %}
+                    <li class="font-semibold">{{ error }}</li>
+                {% endfor %}
+                {% for field in form %}
+                    {% for error in field.errors %}
+                        <li>
+                            <button type="button"
+                                    data-focus-field="{{ field.name }}"
+                                    data-field-error="{{ error }}"
+                                    class="text-left underline decoration-rose-400 hover:text-rose-700 font-bold cursor-pointer">
+                                {{ field.label|default:field.name }}
+                            </button>: {{ error }}
+                        </li>
+                    {% endfor %}
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <!-- TAB 1: General Patient Data & Demographics -->
+        <div data-tab-panel="general" class="space-y-6">
+            
+            <!-- Patient Identifiers (Hospital & Clinic File Nos) -->
+            <div class="bg-blue-50/50 p-5 rounded-xl border border-blue-100 space-y-3.5">
+                <h3 class="text-xs font-bold uppercase tracking-wide text-[#0528E3] flex items-center gap-1.5">
+                    <i data-lucide="id-card" class="w-4 h-4"></i> Hospital & Clinic File Numbers
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-xs font-semibold text-slate-700">Hospital IP/OP Number</label>
+                            {% if is_create %}
+                            <span class="text-[10px] font-bold text-[#0528E3] bg-blue-100/90 px-2.5 py-0.5 rounded-full flex items-center gap-1 border border-blue-200 shadow-2xs">
+                                <i data-lucide="sparkles" class="w-3 h-3 text-amber-500"></i> Auto-Generated
+                            </span>
+                            {% endif %}
+                        </div>
+                        <input type="text" name="ip_op_number" value="{{ form.ip_op_number.value|default:'' }}" readonly class="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl bg-slate-100/80 text-slate-800 font-mono font-bold cursor-not-allowed select-none focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Daycare Number (if applicable)</label>
+                        <input type="text" name="daycare_number" value="{{ form.daycare_number.value|default:'' }}" placeholder="e.g. DC-04" class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none bg-white font-mono">
+                    </div>
+                </div>
+            </div>
+
+            {% if is_create %}
+            <!-- Registration Consultation Fee & Payment Verification -->
+            <div class="bg-slate-50 p-5 rounded-xl border border-slate-200 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <i data-lucide="receipt" class="w-4 h-4 text-[#0528E3]"></i>
+                        <h3 class="text-xs font-bold uppercase tracking-wide text-[#0528E3]">
+                            Registration & Consultation Fee
+                        </h3>
+                        <span class="text-[10px] font-bold text-emerald-800 bg-emerald-100/90 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                            KES 1,200.00 Required
+                        </span>
+                    </div>
+                    <div class="flex items-center space-x-1.5 text-[11px] text-slate-500">
+                        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-500"></i>
+                        <span>Reconciled to Operations Ledger</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Standard Intake Fee (KES)</label>
+                        <input type="text" value="KES 1,200.00" readonly class="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl bg-slate-100 text-slate-800 font-mono font-bold cursor-not-allowed select-none focus:outline-none">
+                        <input type="hidden" name="consultation_fee" value="1200.00">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Payment Method / Channel *</label>
+                        <select name="payment_method" required class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-semibold text-slate-900">
+                            <option value="M-PESA (Paybill 981234)" {% if form.payment_method.value == 'M-PESA (Paybill 981234)' or not form.payment_method.value %}selected{% endif %}>M-PESA (Paybill 981234)</option>
+                            <option value="Bank Transfer (EFT / RTGS)" {% if form.payment_method.value == 'Bank Transfer (EFT / RTGS)' %}selected{% endif %}>Bank Transfer (EFT / RTGS)</option>
+                            <option value="Cash" {% if form.payment_method.value == 'Cash' %}selected{% endif %}>Cash</option>
+                            <option value="Cheque" {% if form.payment_method.value == 'Cheque' %}selected{% endif %}>Cheque</option>
+                            <option value="DHA / SHA / Insurance" {% if form.payment_method.value == 'DHA / SHA / Insurance' %}selected{% endif %}>DHA / SHA / Insurance</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">M-PESA or Bank Transaction ID *</label>
+                        <input type="text" name="payment_reference" value="{{ form.payment_reference.value|default:'' }}" required placeholder="e.g. QHK8923KLM or FT2408269001" class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-mono font-bold uppercase text-slate-900 placeholder:normal-case placeholder:font-normal">
+                    </div>
+                </div>
+
+                <div class="px-3.5 py-2.5 rounded-lg bg-blue-50/70 border border-blue-100 flex flex-wrap items-center justify-between text-[11px] text-slate-600 gap-2">
+                    <span class="flex items-center gap-1.5">
+                        <i data-lucide="info" class="w-3.5 h-3.5 text-[#0528E3]"></i>
+                        <span>Guru Nanak Hospital Paybill: <strong class="text-slate-900 font-mono">981234</strong> | Account: <strong class="text-slate-900">Patient Name or IP/OP</strong></span>
+                    </span>
+                    <span class="text-slate-500 font-medium italic">Generates formal tax invoice and receipt upon submission</span>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Names -->
+            <div class="space-y-4">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-2">
+                    Patient Name & Personal Bio-Data
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">First Name *</label>
+                        <input type="text" name="first_name" value="{{ form.first_name.value|default:'' }}" required class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Middle Name / SurName</label>
+                        <input type="text" name="middle_name" value="{{ form.middle_name.value|default:'' }}" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Last Name *</label>
+                        <input type="text" name="last_name" value="{{ form.last_name.value|default:'' }}" required class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Date of Birth</label>
+                        <input type="date" name="date_of_birth" value="{{ form.date_of_birth.value|date:'Y-m-d'|default:'' }}" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Sex *</label>
+                        <select name="sex" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none">
+                            <option value="M" {% if form.sex.value == 'M' %}selected{% endif %}>Male</option>
+                            <option value="F" {% if form.sex.value == 'F' or not form.sex.value %}selected{% endif %}>Female</option>
+                            <option value="U" {% if form.sex.value == 'U' %}selected{% endif %}>Unknown</option>
+                            <option value="O" {% if form.sex.value == 'O' %}selected{% endif %}>Unisex</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Marital Status</label>
+                        <select name="marital_status" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none">
+                            <option value="SINGLE" {% if form.marital_status.value == 'SINGLE' %}selected{% endif %}>Single</option>
+                            <option value="MARRIED" {% if form.marital_status.value == 'MARRIED' or not form.marital_status.value %}selected{% endif %}>Married</option>
+                            <option value="WIDOWED" {% if form.marital_status.value == 'WIDOWED' %}selected{% endif %}>Widowed</option>
+                            <option value="DIVORCED" {% if form.marital_status.value == 'DIVORCED' %}selected{% endif %}>Divorced</option>
+                            <option value="SEPARATED" {% if form.marital_status.value == 'SEPARATED' %}selected{% endif %}>Separated</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">National ID / Identifier Type</label>
+                        <select name="identification_type" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none">
+                            <option value="NATIONAL_ID" {% if form.identification_type.value == 'NATIONAL_ID' %}selected{% endif %}>National ID (Kenya)</option>
+                            <option value="PASSPORT" {% if form.identification_type.value == 'PASSPORT' %}selected{% endif %}>Passport</option>
+                            <option value="BIRTH_CERT" {% if form.identification_type.value == 'BIRTH_CERT' %}selected{% endif %}>Birth Certificate</option>
+                            <option value="ALIEN_ID" {% if form.identification_type.value == 'ALIEN_ID' %}selected{% endif %}>Alien ID</option>
+                            <option value="NONE" {% if form.identification_type.value == 'NONE' %}selected{% endif %}>None / Not Available</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">ID Number</label>
+                        <input type="text" name="identification_number" value="{{ form.identification_number.value|default:'' }}" placeholder="e.g. 24891023" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Contact Details & Location -->
+            <div class="space-y-4" data-kenya-location="true" data-default-county="{{ form.county.value|default:'Nairobi' }}" data-default-sub-county="{{ form.sub_county.value|default:'' }}" data-default-ward="{{ form.ward.value|default:'' }}">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-2">
+                    Contact Details & Home Care Location
+                </h3>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Primary Phone Number *</label>
+                        <input type="text" name="phone_number" value="{{ form.phone_number.value|default:'' }}" placeholder="e.g. +254 712 345 678" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Alternative Phone Number</label>
+                        <input type="text" name="alternative_phone" value="{{ form.alternative_phone.value|default:'' }}" placeholder="e.g. +254 722 000 111" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+                        <input type="email" name="email" value="{{ form.email.value|default:'' }}" placeholder="e.g. patient@gmail.com" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- Cascading Kenyan Administrative Geographies -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">County *</label>
+                            <select name="county" data-loc-county="true"
+                                    class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-semibold text-slate-900">
+                                <option value="{{ form.county.value|default:'Nairobi' }}" selected>{{ form.county.value|default:'Nairobi' }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Sub-County / Constituency *</label>
+                            <select name="sub_county" data-loc-sub-county="true"
+                                    class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-semibold text-slate-900">
+                                <option value="">-- Select Sub-County --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Ward *</label>
+                            <select name="ward" data-loc-ward="true"
+                                    class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-semibold text-slate-900">
+                                <option value="">-- Select Ward --</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Closest Bus Stop / Matatu Stage *</label>
+                            <input type="text" name="landmark" value="{{ form.landmark.value|default:'' }}" 
+                                   placeholder="e.g. Olympic Stage / Makina Bus Stop / Kencom" 
+                                   class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Estate / Village / Road / House No.</label>
+                            <input type="text" name="address" value="{{ form.address.value|default:'' }}" 
+                                   placeholder="e.g. Makina Village, House 42" 
+                                   class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Preferred Language</label>
+                        <input type="text" name="preferred_language" value="{{ form.preferred_language.value|default:'English' }}" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Religion</label>
+                        <input type="text" name="religion" value="{{ form.religion.value|default:'' }}" placeholder="e.g. Christian / Muslim" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Occupation</label>
+                        <input type="text" name="occupation" value="{{ form.occupation.value|default:'' }}" placeholder="e.g. Retired Teacher" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none">
+                    </div>
+                </div>
+
+                {% if is_create %}
+                <!-- Assigned Primary Care Team -->
+                <div class="bg-indigo-50/60 p-4 rounded-xl border border-indigo-200 space-y-3">
+                    <h3 class="text-xs font-bold uppercase tracking-wide text-[#0528E3] flex items-center gap-1.5">
+                        <i data-lucide="shield-check" class="w-4 h-4 text-indigo-700"></i> Assigned Primary Care Team *
+                    </h3>
+                    <p class="text-[11px] text-slate-500">Assign the primary nurse and physician responsible for this patient's active care episode.</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Primary Nurse *</label>
+                            {{ form.primary_nurse }}
+                            {% if form.primary_nurse.errors %}
+                            <p class="text-rose-600 text-[11px] mt-1">{{ form.primary_nurse.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Primary Doctor / Clinical Officer *</label>
+                            {{ form.primary_doctor }}
+                            {% if form.primary_doctor.errors %}
+                            <p class="text-rose-600 text-[11px] mt-1">{{ form.primary_doctor.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="flex justify-end pt-4">
+                {% if clinical_access %}
+                <button type="button" data-tab-btn="medical" class="px-5 py-2 text-xs font-bold bg-[#0528E3] text-white rounded-xl hover:bg-[#031B9E] transition flex items-center space-x-1.5 cursor-pointer">
+                    <span>Next: Medical History & Profile</span>
+                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+                {% else %}
+                <button type="button" data-tab-btn="caregivers" class="px-5 py-2 text-xs font-bold bg-[#0528E3] text-white rounded-xl hover:bg-[#031B9E] transition flex items-center space-x-1.5 cursor-pointer">
+                    <span>Next: Next of Kin & Caregivers</span>
+                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if clinical_access %}
+        <!-- TAB 2: Medical Information & Patient History (Matching Access Guru Nanak Hospital Patients Clinical Data) -->
+        <div data-tab-panel="medical" class="hidden space-y-6">
+            
+            <!-- Header matching Access -->
+            <div class="bg-blue-50/70 p-3.5 rounded-xl border border-blue-200 flex items-center justify-between">
+                <h2 class="text-xs font-black text-[#0528E3] uppercase tracking-wider flex items-center gap-2">
+                    <i data-lucide="clipboard-plus" class="w-4 h-4 text-[#991B1B]"></i>
+                    <span>Guru Nanak Hospital Patients Clinical Data</span>
+                </h2>
+                <span class="text-[10px] font-mono text-slate-500">Access V6.0 Form Parity</span>
+            </div>
+
+            <!-- 2 Column Master Layout (Matching Screenshot) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                
+                <!-- Left Column: Clinical Notes & Metadata (5 cols) -->
+                <div class="lg:col-span-5 space-y-3.5">
+                    <div class="bg-slate-50/80 p-4 rounded-xl border border-slate-200 space-y-3">
+                        <span class="text-[10px] font-bold uppercase text-slate-500 tracking-wider block border-b border-slate-200 pb-1.5">
+                            Clinical Notes & Status
+                        </span>
+
+                        <!-- Primary Diagnosis -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Primary Diagnosis *</label>
+                            <input type="text" name="primary_diagnosis" list="diagnoses_list" value="{{ form.primary_diagnosis.value|default:'' }}" 
+                                   placeholder="Search standard disease (e.g. Cervical cancer, Breast cancer...)" 
+                                   required
+                                   autocomplete="off"
+                                   class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-semibold text-slate-900 bg-white">
+                            <datalist id="diagnoses_list">
+                                {% for dx in hospice_diagnoses %}
+                                <option value="{{ dx }}"></option>
+                                {% endfor %}
+                            </datalist>
+                        </div>
+
+                        <!-- Patient Status (ACTIVE, INACTIVE, CLOSED, DISCHARGED, DECEASED) -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Patient Status *</label>
+                            <select name="status" id="id_status" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-bold text-slate-900">
+                                <option value="ACTIVE" {% if form.status.value == 'ACTIVE' or not form.status.value %}selected{% endif %}>ACTIVE</option>
+                                <option value="INACTIVE" {% if form.status.value == 'INACTIVE' %}selected{% endif %}>INACTIVE</option>
+                                <option value="CLOSED" {% if form.status.value == 'CLOSED' %}selected{% endif %}>CLOSED</option>
+                                <option value="DISCHARGED" {% if form.status.value == 'DISCHARGED' %}selected{% endif %}>DISCHARGED</option>
+                                <option value="DECEASED" {% if form.status.value == 'DECEASED' %}selected{% endif %}>DECEASED</option>
+                            </select>
+                        </div>
+
+                        <!-- Referred By -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Referred By</label>
+                            <input type="text" name="referred_by" value="{{ form.referred_by.value|default:'' }}" placeholder="e.g. CHV / KNH / Dr. Njuguna / Self" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium">
+                        </div>
+
+                        <!-- HIV / RVD Status -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">HIV / RVD Status</label>
+                            <select name="hiv_status" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-semibold">
+                                <option value="" {% if not form.hiv_status.value %}selected{% endif %}>-- Select HIV Status --</option>
+                                <option value="NEGATIVE" {% if form.hiv_status.value == 'NEGATIVE' or form.hiv_status.value == 'Negative' %}selected{% endif %}>Negative</option>
+                                <option value="POSITIVE" {% if form.hiv_status.value == 'POSITIVE' or form.hiv_status.value == 'Positive' %}selected{% endif %}>Positive</option>
+                                <option value="UNKNOWN" {% if form.hiv_status.value == 'UNKNOWN' or form.hiv_status.value == 'Unknown' %}selected{% endif %}>Unknown</option>
+                                <option value="EXPOSED" {% if form.hiv_status.value == 'EXPOSED' or form.hiv_status.value == 'Exposed' %}selected{% endif %}>Exposed</option>
+                            </select>
+                        </div>
+
+                        <!-- Special Remarks (Alive, Deceased, Unknown) -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Special Remarks</label>
+                            <select name="special_remarks" id="id_special_remarks" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-red-50/50 focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-bold text-slate-900">
+                                <option value="">-- Select Closing / Vital Remark --</option>
+                                <option value="Alive" {% if form.special_remarks.value == 'Alive' %}selected{% endif %}>Alive</option>
+                                <option value="Deceased" {% if form.special_remarks.value == 'Deceased' %}selected{% endif %}>Deceased</option>
+                                <option value="Unknown" {% if form.special_remarks.value == 'Unknown' %}selected{% endif %}>Unknown</option>
+                            </select>
+                        </div>
+
+                        <!-- Dynamic Date of Death & Cause of Death Popup -->
+                        <div id="mortality-notes-panel"
+                             class="hidden p-3.5 bg-red-100/80 border-2 border-red-300 rounded-xl space-y-3">
+                            
+                            <div class="flex items-center space-x-1.5 text-xs font-bold text-red-900">
+                                <i data-lucide="heart-off" class="w-4 h-4 text-red-700"></i>
+                                <span>Date of Death & Mortality Notes</span>
+                            </div>
+
+                            <div>
+                                <label class="block text-[11px] font-bold text-red-950 mb-1">Date of Death *</label>
+                                <input type="date" name="date_of_death" value="{{ form.date_of_death.value|date:'Y-m-d'|default:'' }}" 
+                                       class="w-full px-3 py-2 text-xs border border-red-300 rounded-xl bg-white font-semibold text-slate-900 focus:ring-2 focus:ring-red-600 focus:outline-none">
+                            </div>
+
+                            <div>
+                                <label class="block text-[11px] font-bold text-red-950 mb-1">Cause of Death Notes</label>
+                                <textarea name="cause_of_death" rows="2" placeholder="Underlying cause of death, clinical complications..." class="w-full px-3 py-2 text-xs border border-red-300 rounded-xl bg-white focus:ring-2 focus:ring-red-600 focus:outline-none text-xs">{{ form.cause_of_death.value|default:'' }}</textarea>
+                            </div>
+                        </div>
+
+                        <!-- Closure Date & File Closed -->
+                        <div class="grid grid-cols-2 gap-3 pt-1">
+                            <div>
+                                <label class="block text-[10px] font-semibold text-slate-600 mb-1">Closure Date</label>
+                                <input type="date" name="closure_date" value="{{ form.closure_date.value|date:'Y-m-d'|default:'' }}" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3]">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-semibold text-slate-600 mb-1">File Closed</label>
+                                <select name="file_closed" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3]">
+                                    <option value="">-- Select --</option>
+                                    <option value="Yes" {% if form.file_closed.value == 'Yes' %}selected{% endif %}>Yes</option>
+                                    <option value="No" {% if form.file_closed.value == 'No' %}selected{% endif %}>No</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Entry By -->
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Entry By</label>
+                            <input type="text" readonly disabled value="{% if form.instance.created_by %}{{ form.instance.created_by.display_name }}{% else %}{{ user.display_name }}{% endif %}" class="w-full px-2.5 py-1.5 text-xs bg-slate-200/70 border border-slate-300 rounded-xl text-slate-600 font-medium">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Past Medical History, Present Notes & Other Medical Notes (7 cols) -->
+                <div class="lg:col-span-7 space-y-4">
+                    
+                    <!-- Past Medical History -->
+                    <div class="bg-red-50/40 p-4 rounded-xl border border-red-200/80 space-y-1.5">
+                        <label class="block text-xs font-bold uppercase tracking-wide text-[#991B1B]">
+                            Past Medical History
+                        </label>
+                        <textarea name="past_medical_history" rows="3" placeholder="Past illnesses, previous surgeries, previous oncology interventions (e.g. CVA, Chemo, Radiation)..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium text-slate-800">{{ form.past_medical_history.value|default:'' }}</textarea>
+                    </div>
+
+                    <!-- Present Medical Notes -->
+                    <div class="bg-slate-50/80 p-4 rounded-xl border border-slate-200 space-y-1.5">
+                        <label class="block text-xs font-bold uppercase tracking-wide text-slate-700">
+                            Present Medical Notes
+                        </label>
+                        <textarea name="present_medical_notes" rows="3" placeholder="Current clinical status, assessments, home visit observations, and nursing care (e.g. ASSESSMENT, HOME VISIT, AND DRUGS)..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium text-slate-800">{{ form.present_medical_notes.value|default:'' }}</textarea>
+                    </div>
+
+                    <!-- Other Medical Notes including allergies -->
+                    <div class="bg-slate-50/80 p-4 rounded-xl border border-slate-200 space-y-1.5">
+                        <label class="block text-xs font-bold uppercase tracking-wide text-slate-700">
+                            Other Medical Notes including allergies
+                        </label>
+                        <textarea name="other_medical_notes" rows="3" placeholder="Drug/food allergies, psychosocial flags, caregiver burden notes..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium text-slate-800">{{ form.other_medical_notes.value|default:'' }}</textarea>
+                    </div>
+
+                    <!-- Clinical Safety Flags & General Remarks -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Clinical Safety Flags</label>
+                            <textarea name="clinical_alerts" rows="2" placeholder="Fall risk, spinal cord compression risk..." class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3]">{{ form.clinical_alerts.value|default:'' }}</textarea>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">General Notes / Remarks</label>
+                            <textarea name="notes" rows="2" placeholder="Additional notes..." class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3]">{{ form.notes.value|default:'' }}</textarea>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="flex items-center justify-between pt-4 border-t border-slate-100">
+                <button type="button" data-tab-btn="general" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center space-x-1 cursor-pointer">
+                    <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                    <span>Back to General Data</span>
+                </button>
+                <button type="button" data-tab-btn="caregivers" class="px-5 py-2 text-xs font-bold bg-[#0528E3] text-white rounded-xl hover:bg-[#031B9E] transition flex items-center space-x-1.5 cursor-pointer">
+                    <span>Next: Next of Kin & Caregivers</span>
+                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- TAB 3: Next of Kin & Caregivers Circle -->
+        <div data-tab-panel="caregivers" class="hidden space-y-6">
+            
+            <!-- Next of Kin Section -->
+            <div class="bg-slate-50 p-5 rounded-xl border border-slate-200 space-y-4" 
+                 data-kenya-location="true" data-default-county="{{ form.nok_county.value|default:'Nairobi' }}" data-default-sub-county="{{ form.nok_sub_county.value|default:'' }}" data-default-ward="{{ form.nok_ward.value|default:'' }}">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
+                        <i data-lucide="users" class="w-4 h-4 text-[#991B1B]"></i> Next of Kin Information
+                    </h3>
+                    <span class="text-[11px] text-slate-500 font-medium">Primary family contact for medical & home visit coordination</span>
+                </div>
+
+                <!-- NOK Name, Relationship, Phone -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Next of Kin Full Name</label>
+                        <input type="text" name="nok_name" value="{{ form.nok_name.value|default:'' }}" placeholder="Full name" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Relationship to Patient</label>
+                        <select name="nok_relationship" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium">
+                            <option value="">-- Select Relationship --</option>
+                            <option value="Spouse" {% if form.nok_relationship.value == 'Spouse' or not form.nok_relationship.value %}selected{% endif %}>Spouse / Partner</option>
+                            <option value="Mother" {% if form.nok_relationship.value == 'Mother' %}selected{% endif %}>Mother</option>
+                            <option value="Father" {% if form.nok_relationship.value == 'Father' %}selected{% endif %}>Father</option>
+                            <option value="Son" {% if form.nok_relationship.value == 'Son' %}selected{% endif %}>Son</option>
+                            <option value="Daughter" {% if form.nok_relationship.value == 'Daughter' %}selected{% endif %}>Daughter</option>
+                            <option value="Brother" {% if form.nok_relationship.value == 'Brother' %}selected{% endif %}>Brother</option>
+                            <option value="Sister" {% if form.nok_relationship.value == 'Sister' %}selected{% endif %}>Sister</option>
+                            <option value="Grandmother" {% if form.nok_relationship.value == 'Grandmother' %}selected{% endif %}>Grandmother</option>
+                            <option value="Grandfather" {% if form.nok_relationship.value == 'Grandfather' %}selected{% endif %}>Grandfather</option>
+                            <option value="Grandchild" {% if form.nok_relationship.value == 'Grandchild' %}selected{% endif %}>Grandchild</option>
+                            <option value="Aunt" {% if form.nok_relationship.value == 'Aunt' %}selected{% endif %}>Aunt</option>
+                            <option value="Uncle" {% if form.nok_relationship.value == 'Uncle' %}selected{% endif %}>Uncle</option>
+                            <option value="Cousin" {% if form.nok_relationship.value == 'Cousin' %}selected{% endif %}>Cousin</option>
+                            <option value="In-law" {% if form.nok_relationship.value == 'In-law' %}selected{% endif %}>In-law</option>
+                            <option value="Guardian" {% if form.nok_relationship.value == 'Guardian' %}selected{% endif %}>Legal Guardian</option>
+                            <option value="Friend" {% if form.nok_relationship.value == 'Friend' %}selected{% endif %}>Friend</option>
+                            <option value="Neighbor" {% if form.nok_relationship.value == 'Neighbor' %}selected{% endif %}>Neighbor</option>
+                            <option value="Other" {% if form.nok_relationship.value == 'Other' %}selected{% endif %}>Other</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number</label>
+                        <input type="text" name="nok_phone" value="{{ form.nok_phone.value|default:'' }}" placeholder="e.g. +254 700 123 456" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-mono">
+                    </div>
+                </div>
+
+                <!-- NOK Age & Gender Dropdowns -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Age (Years)</label>
+                        <select name="nok_age" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium">
+                            <option value="">-- Select Age --</option>
+                            <option value="18" {% if form.nok_age.value == 18 or form.nok_age.value == '18' %}selected{% endif %}>18 years</option>
+                            <option value="19" {% if form.nok_age.value == 19 or form.nok_age.value == '19' %}selected{% endif %}>19 years</option>
+                            <option value="20" {% if form.nok_age.value == 20 or form.nok_age.value == '20' %}selected{% endif %}>20 years</option>
+                            <option value="21" {% if form.nok_age.value == 21 or form.nok_age.value == '21' %}selected{% endif %}>21 years</option>
+                            <option value="22" {% if form.nok_age.value == 22 or form.nok_age.value == '22' %}selected{% endif %}>22 years</option>
+                            <option value="23" {% if form.nok_age.value == 23 or form.nok_age.value == '23' %}selected{% endif %}>23 years</option>
+                            <option value="24" {% if form.nok_age.value == 24 or form.nok_age.value == '24' %}selected{% endif %}>24 years</option>
+                            <option value="25" {% if form.nok_age.value == 25 or form.nok_age.value == '25' %}selected{% endif %}>25 years</option>
+                            <option value="26" {% if form.nok_age.value == 26 or form.nok_age.value == '26' %}selected{% endif %}>26 years</option>
+                            <option value="27" {% if form.nok_age.value == 27 or form.nok_age.value == '27' %}selected{% endif %}>27 years</option>
+                            <option value="28" {% if form.nok_age.value == 28 or form.nok_age.value == '28' %}selected{% endif %}>28 years</option>
+                            <option value="29" {% if form.nok_age.value == 29 or form.nok_age.value == '29' %}selected{% endif %}>29 years</option>
+                            <option value="30" {% if form.nok_age.value == 30 or form.nok_age.value == '30' %}selected{% endif %}>30 years</option>
+                            <option value="31" {% if form.nok_age.value == 31 or form.nok_age.value == '31' %}selected{% endif %}>31 years</option>
+                            <option value="32" {% if form.nok_age.value == 32 or form.nok_age.value == '32' %}selected{% endif %}>32 years</option>
+                            <option value="33" {% if form.nok_age.value == 33 or form.nok_age.value == '33' %}selected{% endif %}>33 years</option>
+                            <option value="34" {% if form.nok_age.value == 34 or form.nok_age.value == '34' %}selected{% endif %}>34 years</option>
+                            <option value="35" {% if form.nok_age.value == 35 or form.nok_age.value == '35' %}selected{% endif %}>35 years</option>
+                            <option value="36" {% if form.nok_age.value == 36 or form.nok_age.value == '36' %}selected{% endif %}>36 years</option>
+                            <option value="37" {% if form.nok_age.value == 37 or form.nok_age.value == '37' %}selected{% endif %}>37 years</option>
+                            <option value="38" {% if form.nok_age.value == 38 or form.nok_age.value == '38' %}selected{% endif %}>38 years</option>
+                            <option value="39" {% if form.nok_age.value == 39 or form.nok_age.value == '39' %}selected{% endif %}>39 years</option>
+                            <option value="40" {% if form.nok_age.value == 40 or form.nok_age.value == '40' %}selected{% endif %}>40 years</option>
+                            <option value="41" {% if form.nok_age.value == 41 or form.nok_age.value == '41' %}selected{% endif %}>41 years</option>
+                            <option value="42" {% if form.nok_age.value == 42 or form.nok_age.value == '42' %}selected{% endif %}>42 years</option>
+                            <option value="43" {% if form.nok_age.value == 43 or form.nok_age.value == '43' %}selected{% endif %}>43 years</option>
+                            <option value="44" {% if form.nok_age.value == 44 or form.nok_age.value == '44' %}selected{% endif %}>44 years</option>
+                            <option value="45" {% if form.nok_age.value == 45 or form.nok_age.value == '45' %}selected{% endif %}>45 years</option>
+                            <option value="46" {% if form.nok_age.value == 46 or form.nok_age.value == '46' %}selected{% endif %}>46 years</option>
+                            <option value="47" {% if form.nok_age.value == 47 or form.nok_age.value == '47' %}selected{% endif %}>47 years</option>
+                            <option value="48" {% if form.nok_age.value == 48 or form.nok_age.value == '48' %}selected{% endif %}>48 years</option>
+                            <option value="49" {% if form.nok_age.value == 49 or form.nok_age.value == '49' %}selected{% endif %}>49 years</option>
+                            <option value="50" {% if form.nok_age.value == 50 or form.nok_age.value == '50' %}selected{% endif %}>50 years</option>
+                            <option value="51" {% if form.nok_age.value == 51 or form.nok_age.value == '51' %}selected{% endif %}>51 years</option>
+                            <option value="52" {% if form.nok_age.value == 52 or form.nok_age.value == '52' %}selected{% endif %}>52 years</option>
+                            <option value="53" {% if form.nok_age.value == 53 or form.nok_age.value == '53' %}selected{% endif %}>53 years</option>
+                            <option value="54" {% if form.nok_age.value == 54 or form.nok_age.value == '54' %}selected{% endif %}>54 years</option>
+                            <option value="55" {% if form.nok_age.value == 55 or form.nok_age.value == '55' %}selected{% endif %}>55 years</option>
+                            <option value="56" {% if form.nok_age.value == 56 or form.nok_age.value == '56' %}selected{% endif %}>56 years</option>
+                            <option value="57" {% if form.nok_age.value == 57 or form.nok_age.value == '57' %}selected{% endif %}>57 years</option>
+                            <option value="58" {% if form.nok_age.value == 58 or form.nok_age.value == '58' %}selected{% endif %}>58 years</option>
+                            <option value="59" {% if form.nok_age.value == 59 or form.nok_age.value == '59' %}selected{% endif %}>59 years</option>
+                            <option value="60" {% if form.nok_age.value == 60 or form.nok_age.value == '60' %}selected{% endif %}>60 years</option>
+                            <option value="61" {% if form.nok_age.value == 61 or form.nok_age.value == '61' %}selected{% endif %}>61 years</option>
+                            <option value="62" {% if form.nok_age.value == 62 or form.nok_age.value == '62' %}selected{% endif %}>62 years</option>
+                            <option value="63" {% if form.nok_age.value == 63 or form.nok_age.value == '63' %}selected{% endif %}>63 years</option>
+                            <option value="64" {% if form.nok_age.value == 64 or form.nok_age.value == '64' %}selected{% endif %}>64 years</option>
+                            <option value="65" {% if form.nok_age.value == 65 or form.nok_age.value == '65' %}selected{% endif %}>65 years</option>
+                            <option value="66" {% if form.nok_age.value == 66 or form.nok_age.value == '66' %}selected{% endif %}>66 years</option>
+                            <option value="67" {% if form.nok_age.value == 67 or form.nok_age.value == '67' %}selected{% endif %}>67 years</option>
+                            <option value="68" {% if form.nok_age.value == 68 or form.nok_age.value == '68' %}selected{% endif %}>68 years</option>
+                            <option value="69" {% if form.nok_age.value == 69 or form.nok_age.value == '69' %}selected{% endif %}>69 years</option>
+                            <option value="70" {% if form.nok_age.value == 70 or form.nok_age.value == '70' %}selected{% endif %}>70 years</option>
+                            <option value="71" {% if form.nok_age.value == 71 or form.nok_age.value == '71' %}selected{% endif %}>71 years</option>
+                            <option value="72" {% if form.nok_age.value == 72 or form.nok_age.value == '72' %}selected{% endif %}>72 years</option>
+                            <option value="73" {% if form.nok_age.value == 73 or form.nok_age.value == '73' %}selected{% endif %}>73 years</option>
+                            <option value="74" {% if form.nok_age.value == 74 or form.nok_age.value == '74' %}selected{% endif %}>74 years</option>
+                            <option value="75" {% if form.nok_age.value == 75 or form.nok_age.value == '75' %}selected{% endif %}>75 years</option>
+                            <option value="76" {% if form.nok_age.value == 76 or form.nok_age.value == '76' %}selected{% endif %}>76 years</option>
+                            <option value="77" {% if form.nok_age.value == 77 or form.nok_age.value == '77' %}selected{% endif %}>77 years</option>
+                            <option value="78" {% if form.nok_age.value == 78 or form.nok_age.value == '78' %}selected{% endif %}>78 years</option>
+                            <option value="79" {% if form.nok_age.value == 79 or form.nok_age.value == '79' %}selected{% endif %}>79 years</option>
+                            <option value="80" {% if form.nok_age.value == 80 or form.nok_age.value == '80' %}selected{% endif %}>80+ years</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Gender</label>
+                        <select name="nok_gender" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium">
+                            <option value="">-- Select Gender --</option>
+                            <option value="Male" {% if form.nok_gender.value == 'Male' %}selected{% endif %}>Male</option>
+                            <option value="Female" {% if form.nok_gender.value == 'Female' %}selected{% endif %}>Female</option>
+                            <option value="Unknown" {% if form.nok_gender.value == 'Unknown' %}selected{% endif %}>Unknown</option>
+                            <option value="Unisex" {% if form.nok_gender.value == 'Unisex' %}selected{% endif %}>Unisex</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- NOK Location API Cascading Hierarchy -->
+                <div class="bg-white p-4 rounded-xl border border-slate-200 space-y-4">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 block border-b border-slate-100 pb-1.5">
+                        Next of Kin Location & Directions
+                    </span>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">County</label>
+                            <select name="nok_county" data-loc-county="true"
+                                    class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-semibold text-slate-900">
+                                <option value="{{ form.nok_county.value|default:'Nairobi' }}" selected>{{ form.nok_county.value|default:'Nairobi' }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Sub-County / Constituency</label>
+                            <select name="nok_sub_county" data-loc-sub-county="true"
+                                    class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-semibold text-slate-900">
+                                <option value="">-- Select Sub-County --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Ward</label>
+                            <select name="nok_ward" data-loc-ward="true"
+                                    class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-semibold text-slate-900">
+                                <option value="">-- Select Ward --</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Nearest Bus Stop / Matatu Stage</label>
+                            <input type="text" name="nok_nearest_stage" value="{{ form.nok_nearest_stage.value|default:'' }}" 
+                                   placeholder="e.g. Olympic Stage / Makina Bus Stop / Kencom" 
+                                   class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Estate / Village / House / Road</label>
+                            <input type="text" name="nok_address" value="{{ form.nok_address.value|default:'' }}" 
+                                   placeholder="e.g. Dandora Phase 4 / House 12" 
+                                   class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Caregivers Circle Section (Matching Access Form) -->
+            <div class="bg-cyan-50/40 p-5 rounded-xl border border-cyan-200 space-y-4" 
+                 data-kenya-location="true" data-default-county="{{ form.caregiver_county.value|default:'Nairobi' }}" data-default-sub-county="{{ form.caregiver_sub_county.value|default:'' }}" data-default-ward="{{ form.caregiver_ward.value|default:'' }}">
+                <div class="flex items-center justify-between border-b border-cyan-200/80 pb-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-900 flex items-center gap-1.5">
+                        <i data-lucide="heart-handshake" class="w-4 h-4 text-cyan-700"></i> Guru Nanak Hospital Caregivers Details
+                    </h3>
+                    <span class="text-[11px] text-cyan-800 font-medium">Primary direct caregiver assisting patient with day-to-day care</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Primary Caregiver Name</label>
+                        <input type="text" name="caregiver_name" value="{{ form.caregiver_name.value|default:'' }}" placeholder="Caregiver full name" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Relationship</label>
+                        <select name="caregiver_relationship" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium">
+                            <option value="">-- Select Relationship --</option>
+                            <option value="Spouse" {% if form.caregiver_relationship.value == 'Spouse' %}selected{% endif %}>Spouse / Partner</option>
+                            <option value="Mother" {% if form.caregiver_relationship.value == 'Mother' %}selected{% endif %}>Mother</option>
+                            <option value="Father" {% if form.caregiver_relationship.value == 'Father' %}selected{% endif %}>Father</option>
+                            <option value="Son" {% if form.caregiver_relationship.value == 'Son' %}selected{% endif %}>Son</option>
+                            <option value="Daughter" {% if form.caregiver_relationship.value == 'Daughter' %}selected{% endif %}>Daughter</option>
+                            <option value="Brother" {% if form.caregiver_relationship.value == 'Brother' %}selected{% endif %}>Brother</option>
+                            <option value="Sister" {% if form.caregiver_relationship.value == 'Sister' %}selected{% endif %}>Sister</option>
+                            <option value="Family Caregiver" {% if form.caregiver_relationship.value == 'Family Caregiver' or not form.caregiver_relationship.value %}selected{% endif %}>Family Caregiver</option>
+                            <option value="Home Care Aide" {% if form.caregiver_relationship.value == 'Home Care Aide' %}selected{% endif %}>Home Care Aide / Nurse</option>
+                            <option value="Friend" {% if form.caregiver_relationship.value == 'Friend' %}selected{% endif %}>Friend</option>
+                            <option value="Neighbor" {% if form.caregiver_relationship.value == 'Neighbor' %}selected{% endif %}>Neighbor</option>
+                            <option value="Other" {% if form.caregiver_relationship.value == 'Other' %}selected{% endif %}>Other</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Caregiver Phone</label>
+                        <input type="text" name="caregiver_phone" value="{{ form.caregiver_phone.value|default:'' }}" placeholder="e.g. +254 711 222 333" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-mono">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Caregiver Age</label>
+                        <select name="caregiver_age" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium">
+                            <option value="">-- Select Age --</option>
+                            <option value="18" {% if form.caregiver_age.value == 18 or form.caregiver_age.value == '18' %}selected{% endif %}>18 years</option>
+                            <option value="19" {% if form.caregiver_age.value == 19 or form.caregiver_age.value == '19' %}selected{% endif %}>19 years</option>
+                            <option value="20" {% if form.caregiver_age.value == 20 or form.caregiver_age.value == '20' %}selected{% endif %}>20 years</option>
+                            <option value="21" {% if form.caregiver_age.value == 21 or form.caregiver_age.value == '21' %}selected{% endif %}>21 years</option>
+                            <option value="22" {% if form.caregiver_age.value == 22 or form.caregiver_age.value == '22' %}selected{% endif %}>22 years</option>
+                            <option value="23" {% if form.caregiver_age.value == 23 or form.caregiver_age.value == '23' %}selected{% endif %}>23 years</option>
+                            <option value="24" {% if form.caregiver_age.value == 24 or form.caregiver_age.value == '24' %}selected{% endif %}>24 years</option>
+                            <option value="25" {% if form.caregiver_age.value == 25 or form.caregiver_age.value == '25' %}selected{% endif %}>25 years</option>
+                            <option value="26" {% if form.caregiver_age.value == 26 or form.caregiver_age.value == '26' %}selected{% endif %}>26 years</option>
+                            <option value="27" {% if form.caregiver_age.value == 27 or form.caregiver_age.value == '27' %}selected{% endif %}>27 years</option>
+                            <option value="28" {% if form.caregiver_age.value == 28 or form.caregiver_age.value == '28' %}selected{% endif %}>28 years</option>
+                            <option value="29" {% if form.caregiver_age.value == 29 or form.caregiver_age.value == '29' %}selected{% endif %}>29 years</option>
+                            <option value="30" {% if form.caregiver_age.value == 30 or form.caregiver_age.value == '30' %}selected{% endif %}>30 years</option>
+                            <option value="31" {% if form.caregiver_age.value == 31 or form.caregiver_age.value == '31' %}selected{% endif %}>31 years</option>
+                            <option value="32" {% if form.caregiver_age.value == 32 or form.caregiver_age.value == '32' %}selected{% endif %}>32 years</option>
+                            <option value="33" {% if form.caregiver_age.value == 33 or form.caregiver_age.value == '33' %}selected{% endif %}>33 years</option>
+                            <option value="34" {% if form.caregiver_age.value == 34 or form.caregiver_age.value == '34' %}selected{% endif %}>34 years</option>
+                            <option value="35" {% if form.caregiver_age.value == 35 or form.caregiver_age.value == '35' %}selected{% endif %}>35 years</option>
+                            <option value="36" {% if form.caregiver_age.value == 36 or form.caregiver_age.value == '36' %}selected{% endif %}>36 years</option>
+                            <option value="37" {% if form.caregiver_age.value == 37 or form.caregiver_age.value == '37' %}selected{% endif %}>37 years</option>
+                            <option value="38" {% if form.caregiver_age.value == 38 or form.caregiver_age.value == '38' %}selected{% endif %}>38 years</option>
+                            <option value="39" {% if form.caregiver_age.value == 39 or form.caregiver_age.value == '39' %}selected{% endif %}>39 years</option>
+                            <option value="40" {% if form.caregiver_age.value == 40 or form.caregiver_age.value == '40' %}selected{% endif %}>40 years</option>
+                            <option value="41" {% if form.caregiver_age.value == 41 or form.caregiver_age.value == '41' %}selected{% endif %}>41 years</option>
+                            <option value="42" {% if form.caregiver_age.value == 42 or form.caregiver_age.value == '42' %}selected{% endif %}>42 years</option>
+                            <option value="43" {% if form.caregiver_age.value == 43 or form.caregiver_age.value == '43' %}selected{% endif %}>43 years</option>
+                            <option value="44" {% if form.caregiver_age.value == 44 or form.caregiver_age.value == '44' %}selected{% endif %}>44 years</option>
+                            <option value="45" {% if form.caregiver_age.value == 45 or form.caregiver_age.value == '45' %}selected{% endif %}>45 years</option>
+                            <option value="46" {% if form.caregiver_age.value == 46 or form.caregiver_age.value == '46' %}selected{% endif %}>46 years</option>
+                            <option value="47" {% if form.caregiver_age.value == 47 or form.caregiver_age.value == '47' %}selected{% endif %}>47 years</option>
+                            <option value="48" {% if form.caregiver_age.value == 48 or form.caregiver_age.value == '48' %}selected{% endif %}>48 years</option>
+                            <option value="49" {% if form.caregiver_age.value == 49 or form.caregiver_age.value == '49' %}selected{% endif %}>49 years</option>
+                            <option value="50" {% if form.caregiver_age.value == 50 or form.caregiver_age.value == '50' %}selected{% endif %}>50 years</option>
+                            <option value="51" {% if form.caregiver_age.value == 51 or form.caregiver_age.value == '51' %}selected{% endif %}>51 years</option>
+                            <option value="52" {% if form.caregiver_age.value == 52 or form.caregiver_age.value == '52' %}selected{% endif %}>52 years</option>
+                            <option value="53" {% if form.caregiver_age.value == 53 or form.caregiver_age.value == '53' %}selected{% endif %}>53 years</option>
+                            <option value="54" {% if form.caregiver_age.value == 54 or form.caregiver_age.value == '54' %}selected{% endif %}>54 years</option>
+                            <option value="55" {% if form.caregiver_age.value == 55 or form.caregiver_age.value == '55' %}selected{% endif %}>55 years</option>
+                            <option value="56" {% if form.caregiver_age.value == 56 or form.caregiver_age.value == '56' %}selected{% endif %}>56 years</option>
+                            <option value="57" {% if form.caregiver_age.value == 57 or form.caregiver_age.value == '57' %}selected{% endif %}>57 years</option>
+                            <option value="58" {% if form.caregiver_age.value == 58 or form.caregiver_age.value == '58' %}selected{% endif %}>58 years</option>
+                            <option value="59" {% if form.caregiver_age.value == 59 or form.caregiver_age.value == '59' %}selected{% endif %}>59 years</option>
+                            <option value="60" {% if form.caregiver_age.value == 60 or form.caregiver_age.value == '60' %}selected{% endif %}>60 years</option>
+                            <option value="65" {% if form.caregiver_age.value == 65 or form.caregiver_age.value == '65' %}selected{% endif %}>65 years</option>
+                            <option value="70" {% if form.caregiver_age.value == 70 or form.caregiver_age.value == '70' %}selected{% endif %}>70+ years</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Caregiver Gender</label>
+                        <select name="caregiver_gender" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium">
+                            <option value="">-- Select Gender --</option>
+                            <option value="Male" {% if form.caregiver_gender.value == 'Male' %}selected{% endif %}>Male</option>
+                            <option value="Female" {% if form.caregiver_gender.value == 'Female' %}selected{% endif %}>Female</option>
+                            <option value="Unknown" {% if form.caregiver_gender.value == 'Unknown' %}selected{% endif %}>Unknown</option>
+                            <option value="Unisex" {% if form.caregiver_gender.value == 'Unisex' %}selected{% endif %}>Unisex</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Caregiver Location API Cascading Hierarchy -->
+                <div class="bg-white p-4 rounded-xl border border-slate-200 space-y-4">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 block border-b border-slate-100 pb-1.5">
+                        Caregiver Location & Directions
+                    </span>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">County</label>
+                            <select name="caregiver_county" data-loc-county="true"
+                                    class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-semibold text-slate-900">
+                                <option value="{{ form.caregiver_county.value|default:'Nairobi' }}" selected>{{ form.caregiver_county.value|default:'Nairobi' }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Sub-County / Constituency</label>
+                            <select name="caregiver_sub_county" data-loc-sub-county="true"
+                                    class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-semibold text-slate-900">
+                                <option value="">-- Select Sub-County --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Ward</label>
+                            <select name="caregiver_ward" data-loc-ward="true"
+                                    class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-semibold text-slate-900">
+                                <option value="">-- Select Ward --</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Nearest Bus Stop / Matatu Stage</label>
+                            <input type="text" name="caregiver_nearest_stage" value="{{ form.caregiver_nearest_stage.value|default:'' }}" 
+                                   placeholder="e.g. Stage / Junction / Landmark" 
+                                   class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Estate / Village / Residence</label>
+                            <input type="text" name="caregiver_address" value="{{ form.caregiver_address.value|default:'' }}" 
+                                   placeholder="e.g. Kangemi / House No." 
+                                   class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium">
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Other Caregivers Additional Notes</label>
+                    <textarea name="caregiver_notes" rows="2" placeholder="Availability, physical capability, caregiver burden notes..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none font-medium">{{ form.caregiver_notes.value|default:'' }}</textarea>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-4">
+                <button type="button" data-tab-btn="{% if clinical_access %}medical{% else %}general{% endif %}" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center space-x-1 cursor-pointer">
+                    <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                    <span>Back to {% if clinical_access %}Medical History{% else %}General Patient Data{% endif %}</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Form Footer Actions -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-6 border-t border-slate-100">
+            <div class="flex items-center space-x-2">
+                <a href="{% if is_create %}{% url 'patients:patient_list' %}{% else %}{% url 'patients:patient_detail' form.instance.pk %}{% endif %}" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-800">
+                    Cancel
+                </a>
+                {% if not is_create %}
+                <button type="button" data-open-modal="#patient-delete-modal" class="px-3.5 py-2 text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl transition flex items-center space-x-1.5 cursor-pointer">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5 text-rose-600"></i>
+                    <span>Delete Patient</span>
+                </button>
+                {% endif %}
+            </div>
+
+            <button type="submit" id="patient-submit-btn"
+                    class="px-6 py-2.5 text-xs font-bold bg-[#0528E3] hover:bg-[#031B9E] text-white rounded-xl shadow-md transition flex items-center space-x-1.5 cursor-pointer">
+                <span id="patient-submit-idle" class="flex items-center space-x-1.5">
+                    <i data-lucide="check" class="w-4 h-4 text-emerald-400"></i>
+                    <span>{% if is_create %}Register Patient & Generate Hospital File{% else %}Save Patient Demographics{% endif %}</span>
+                </span>
+                <span id="patient-submit-loading" class="hidden flex items-center space-x-1.5">
+                    <i data-lucide="loader" class="w-4 h-4 animate-spin text-amber-300"></i>
+                    <span>Processing Registration...</span>
+                </span>
+            </button>
+        </div>
+        </form>
+    </div>
+
+    {% if not is_create %}
+    <!-- Request Deletion Modal -->
+    <div id="patient-delete-modal" data-modal-root="true" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-rose-200 space-y-4">
+            <div class="flex items-start space-x-3 text-rose-700">
+                <div class="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center shrink-0">
+                    <i data-lucide="shield-alert" class="w-6 h-6 text-rose-600"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-black text-slate-900">Request Patient Record Deletion</h3>
+                    <p class="text-[11px] text-slate-500">Guru Nanak Hospital HMS Governance & Data Management</p>
+                </div>
+            </div>
+
+            <div class="p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900 space-y-1">
+                <p class="font-bold flex items-center">
+                    <i data-lucide="info" class="w-3.5 h-3.5 mr-1 text-amber-700"></i>
+                    Operations Approval Required
+                </p>
+                <p class="text-[11px] text-amber-800 leading-relaxed">
+                    Submitting this request will flag the dossier of <strong>{{ form.instance.full_name }}</strong> (<span class="font-mono">{{ form.instance.hospice_number }}</span>) for Operations Management review. Only verified administrators can approve and close / archive patient files.
+                </p>
+            </div>
+
+            <form action="{% url 'patients:patient_request_delete' form.instance.pk %}" method="POST" class="space-y-3">
+                {% csrf_token %}
+                <div>
+                    <label class="block text-xs font-bold text-slate-800 mb-1">Reason for Deletion Request *</label>
+                    <textarea name="reason" required rows="3" 
+                              placeholder="Please explain why this patient file should be deleted (e.g. Duplicate registration of file #..., accidental test entry, patient requested complete file erasure)..." 
+                              class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-rose-500 focus:outline-none text-slate-900"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-100">
+                    <button type="button" data-close-modal="#patient-delete-modal" class="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-4 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-xs transition cursor-pointer flex items-center space-x-1.5">
+                        <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                        <span>Submit to Operations for Approval</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script nonce="{{ csp_nonce }}">
+// CSP-safe Kenya administrative location cascades, tab switching, mortality panel, double-submit guard & invalid-field highlighting
+(function() {
+    const locationsData = JSON.parse('{{ kenya_locations_json|default:"{}"|escapejs }}' || '{}');
+
+    function populateOptions(selectEl, items, placeholder, selectedValue) {
+        if (!selectEl) return '';
+        selectEl.textContent = '';
+        if (placeholder !== null) {
+            const emptyOpt = document.createElement('option');
+            emptyOpt.value = '';
+            emptyOpt.textContent = placeholder;
+            selectEl.appendChild(emptyOpt);
+        }
+        items.forEach(function(item) {
+            const opt = document.createElement('option');
+            opt.value = item;
+            opt.textContent = item;
+            selectEl.appendChild(opt);
+        });
+        if (selectedValue && items.indexOf(selectedValue) !== -1) {
+            selectEl.value = selectedValue;
+            return selectedValue;
+        }
+        if (items.length > 0 && placeholder === null) {
+            selectEl.value = items[0];
+            return items[0];
+        }
+        if (items.length > 0 && !selectedValue) {
+            selectEl.value = items[0];
+            return items[0];
+        }
+        selectEl.value = '';
+        return '';
+    }
+
+    function initKenyaLocationGroup(groupEl) {
+        const countySelect = groupEl.querySelector('[data-loc-county]');
+        const subSelect = groupEl.querySelector('[data-loc-sub-county]');
+        const wardSelect = groupEl.querySelector('[data-loc-ward]');
+        if (!countySelect || !subSelect || !wardSelect) return;
+
+        const counties = Object.keys(locationsData).sort();
+        const defCounty = groupEl.getAttribute('data-default-county') || 'Nairobi';
+        const defSub = groupEl.getAttribute('data-default-sub-county') || '';
+        const defWard = groupEl.getAttribute('data-default-ward') || '';
+
+        const chosenCounty = populateOptions(countySelect, counties, null, defCounty);
+
+        function refreshSubCounties(preferredSub, preferredWard) {
+            const county = countySelect.value;
+            const subs = county && locationsData[county] ? Object.keys(locationsData[county]).sort() : [];
+            const chosenSub = populateOptions(subSelect, subs, '-- Select Sub-County --', preferredSub);
+            refreshWards(chosenSub, preferredWard);
+        }
+
+        function refreshWards(subCounty, preferredWard) {
+            const county = countySelect.value;
+            const wards = (county && subCounty && locationsData[county] && locationsData[county][subCounty])
+                ? locationsData[county][subCounty]
+                : [];
+            populateOptions(wardSelect, wards, '-- Select Ward --', preferredWard);
+        }
+
+        refreshSubCounties(defSub, defWard);
+        if (!chosenCounty && counties.length) {
+            countySelect.value = counties[0];
+            refreshSubCounties('', '');
+        }
+
+        countySelect.addEventListener('change', function() {
+            refreshSubCounties('', '');
+        });
+        subSelect.addEventListener('change', function() {
+            refreshWards(subSelect.value, '');
+        });
+    }
+
+    function switchFormTab(tabName) {
+        document.querySelectorAll('[data-tab-panel]').forEach(function(panel) {
+            panel.classList.toggle('hidden', panel.getAttribute('data-tab-panel') !== tabName);
+        });
+        document.querySelectorAll('#patient-form-tabs [data-tab-btn]').forEach(function(btn) {
+            const active = btn.getAttribute('data-tab-btn') === tabName;
+            btn.classList.toggle('border-[#0528E3]', active);
+            btn.classList.toggle('text-[#0528E3]', active);
+            btn.classList.toggle('border-transparent', !active);
+            btn.classList.toggle('text-slate-500', !active);
+        });
+    }
+
+    function focusFieldByName(fieldName) {
+        const el = document.querySelector('[name="' + CSS.escape(fieldName) + '"]');
+        if (!el) return;
+        const panel = el.closest('[data-tab-panel]');
+        if (panel) {
+            switchFormTab(panel.getAttribute('data-tab-panel'));
+        }
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (typeof el.focus === 'function') el.focus();
+    }
+
+    function syncMortalityPanel() {
+        const panel = document.getElementById('mortality-notes-panel');
+        const statusEl = document.getElementById('id_status');
+        const remarksEl = document.getElementById('id_special_remarks');
+        if (!panel) return;
+        const deceased = (statusEl && statusEl.value === 'DECEASED') || (remarksEl && remarksEl.value === 'Deceased');
+        panel.classList.toggle('hidden', !deceased);
+    }
+
+    document.addEventListener('click', function(evt) {
+        const target = evt.target;
+        if (!(target instanceof Element)) return;
+        const tabBtn = target.closest('[data-tab-btn]');
+        if (tabBtn) {
+            const tabName = tabBtn.getAttribute('data-tab-btn');
+            switchFormTab(tabName);
+            const tabsBar = document.getElementById('patient-form-tabs');
+            if (tabsBar && !tabBtn.closest('#patient-form-tabs')) {
+                tabsBar.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            return;
+        }
+        const errBtn = target.closest('[data-focus-field]');
+        if (errBtn) {
+            focusFieldByName(errBtn.getAttribute('data-focus-field') || '');
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('[data-kenya-location="true"]').forEach(initKenyaLocationGroup);
+
+        const statusEl = document.getElementById('id_status');
+        const remarksEl = document.getElementById('id_special_remarks');
+        if (statusEl) statusEl.addEventListener('change', syncMortalityPanel);
+        if (remarksEl) remarksEl.addEventListener('change', syncMortalityPanel);
+        syncMortalityPanel();
+
+        const regForm = document.getElementById('patient-registration-form');
+        const submitBtn = document.getElementById('patient-submit-btn');
+        const submitIdle = document.getElementById('patient-submit-idle');
+        const submitLoading = document.getElementById('patient-submit-loading');
+        let isSubmitting = false;
+        if (regForm) {
+            regForm.addEventListener('submit', function(evt) {
+                if (isSubmitting) {
+                    evt.preventDefault();
+                    return;
+                }
+                isSubmitting = true;
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.classList.add('opacity-70', 'cursor-not-allowed');
+                    submitBtn.classList.remove('cursor-pointer');
+                }
+                if (submitIdle) submitIdle.classList.add('hidden');
+                if (submitLoading) submitLoading.classList.remove('hidden');
+            });
+        }
+
+        // Highlight every field reported in #patient-form-errors and attach inline error message
+        const errButtons = document.querySelectorAll('#patient-form-errors [data-focus-field]');
+        let firstField = null;
+        errButtons.forEach(function(btn) {
+            const name = btn.getAttribute('data-focus-field');
+            const msg = btn.getAttribute('data-field-error') || 'This field is required.';
+            if (!name) return;
+            const input = document.querySelector('[name="' + CSS.escape(name) + '"]');
+            if (!input) return;
+            if (!firstField) firstField = name;
+            input.classList.remove('border-slate-300', 'border-slate-200');
+            input.classList.add('border-rose-500', 'ring-2', 'ring-rose-200', 'bg-rose-50/40');
+            input.setAttribute('aria-invalid', 'true');
+            const parent = input.parentElement;
+            if (parent && !parent.querySelector('[data-inline-field-error="' + name + '"]')) {
+                const p = document.createElement('p');
+                p.setAttribute('data-inline-field-error', name);
+                p.className = 'text-[11px] font-bold text-rose-600 mt-1';
+                p.textContent = msg;
+                parent.appendChild(p);
+            }
+        });
+        if (firstField) {
+            focusFieldByName(firstField);
+        }
+    });
+})();
+</script>
+{% endblock %}

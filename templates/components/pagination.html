@@ -1,0 +1,86 @@
+{% load pagination_tags %}
+{% if is_paginated or page_obj and page_obj.paginator.num_pages > 1 %}
+<nav aria-label="Pagination"
+     class="px-4 py-3 bg-slate-50/90 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
+    <!-- Summary -->
+    <div class="text-slate-600">
+        Showing <strong class="text-slate-900">{{ page_obj.start_index }}</strong>&ndash;<strong class="text-slate-900">{{ page_obj.end_index }}</strong>
+        of <strong class="text-slate-900">{{ page_obj.paginator.count }}</strong>
+        {{ item_label|default:"records" }}
+        <span class="text-slate-400 ml-1">(Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }})</span>
+    </div>
+
+    <!-- Page Controls -->
+    {% elided_page_range page_obj as page_range %}
+    <div class="flex flex-wrap items-center gap-1">
+        {# First & Previous #}
+        {% if page_obj.has_previous %}
+        <a href="?{% querystring_replace page=1 %}"
+           {% if htmx_target %}hx-get="?{% querystring_replace page=1 %}" hx-target="{{ htmx_target }}" hx-push-url="true"{% endif %}
+           aria-label="First page"
+           class="px-2 py-1 bg-white border border-slate-300 rounded-md font-semibold text-slate-600 hover:bg-blue-50 hover:text-[#0528E3] hover:border-[#0528E3] transition cursor-pointer">
+            &laquo;
+        </a>
+        <a href="?{% querystring_replace page=page_obj.previous_page_number %}"
+           {% if htmx_target %}hx-get="?{% querystring_replace page=page_obj.previous_page_number %}" hx-target="{{ htmx_target }}" hx-push-url="true"{% endif %}
+           class="px-2.5 py-1 bg-white border border-slate-300 rounded-md font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#0528E3] hover:border-[#0528E3] transition cursor-pointer">
+            Prev
+        </a>
+        {% else %}
+        <span class="px-2 py-1 bg-slate-100 border border-slate-200 rounded-md text-slate-400 select-none">&laquo;</span>
+        <span class="px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-md text-slate-400 select-none">Prev</span>
+        {% endif %}
+
+        {# Numbered Pages #}
+        {% for num in page_range %}
+            {% if num == page_obj.paginator.ELLIPSIS %}
+            <span class="px-2 py-1 text-slate-400 font-bold select-none">&hellip;</span>
+            {% elif num == page_obj.number %}
+            <span aria-current="page"
+                  class="px-2.5 py-1 bg-[#0528E3] text-white border border-[#0528E3] rounded-md font-bold shadow-2xs select-none">
+                {{ num }}
+            </span>
+            {% else %}
+            <a href="?{% querystring_replace page=num %}"
+               {% if htmx_target %}hx-get="?{% querystring_replace page=num %}" hx-target="{{ htmx_target }}" hx-push-url="true"{% endif %}
+               class="px-2.5 py-1 bg-white border border-slate-300 rounded-md font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#0528E3] hover:border-[#0528E3] transition cursor-pointer">
+                {{ num }}
+            </a>
+            {% endif %}
+        {% endfor %}
+
+        {# Next & Last #}
+        {% if page_obj.has_next %}
+        <a href="?{% querystring_replace page=page_obj.next_page_number %}"
+           {% if htmx_target %}hx-get="?{% querystring_replace page=page_obj.next_page_number %}" hx-target="{{ htmx_target }}" hx-push-url="true"{% endif %}
+           class="px-2.5 py-1 bg-white border border-slate-300 rounded-md font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#0528E3] hover:border-[#0528E3] transition cursor-pointer">
+            Next
+        </a>
+        <a href="?{% querystring_replace page=page_obj.paginator.num_pages %}"
+           {% if htmx_target %}hx-get="?{% querystring_replace page=page_obj.paginator.num_pages %}" hx-target="{{ htmx_target }}" hx-push-url="true"{% endif %}
+           aria-label="Last page"
+           class="px-2 py-1 bg-white border border-slate-300 rounded-md font-semibold text-slate-600 hover:bg-blue-50 hover:text-[#0528E3] hover:border-[#0528E3] transition cursor-pointer">
+            &raquo;
+        </a>
+        {% else %}
+        <span class="px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-md text-slate-400 select-none">Next</span>
+        <span class="px-2 py-1 bg-slate-100 border border-slate-200 rounded-md text-slate-400 select-none">&raquo;</span>
+        {% endif %}
+
+        {# Direct Page Selector Dropdown #}
+        <label class="inline-flex items-center gap-1.5 ml-2 pl-2 border-l border-slate-300 text-[11px] font-semibold text-slate-500">
+            <span>Go to</span>
+            <select data-page-select="true"
+                    {% if htmx_target %}data-htmx-target="{{ htmx_target }}"{% endif %}
+                    aria-label="Select page"
+                    class="px-2 py-1 bg-white border border-slate-300 rounded-md text-xs font-bold text-[#0528E3] focus:outline-none focus:ring-2 focus:ring-[#0528E3] focus:border-[#0528E3] cursor-pointer">
+                {% for p_num in page_obj.paginator.page_range %}
+                <option value="?{% querystring_replace page=p_num %}" {% if p_num == page_obj.number %}selected{% endif %}>
+                    Page {{ p_num }}
+                </option>
+                {% endfor %}
+            </select>
+        </label>
+    </div>
+</nav>
+{% endif %}

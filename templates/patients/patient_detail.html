@@ -1,0 +1,845 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ patient.full_name }} ({{ patient.hospice_number }}) - Guru Nanak Hospital HMS{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+    <!-- Breadcrumb & Top Bar -->
+    <div class="flex items-center justify-between">
+        <a href="{% url 'patients:patient_list' %}" class="inline-flex items-center text-xs font-bold text-[#0528E3] hover:underline">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5 mr-1"></i> Back to Patient Directory
+        </a>
+        <div class="flex items-center space-x-2 text-xs">
+            <span class="text-slate-400 font-medium">Hospital File:</span>
+            <span class="font-mono font-bold px-2.5 py-0.5 rounded-md bg-[#0528E3] text-white text-[11px]">{{ patient.hospice_number }}</span>
+            {% if patient.ip_op_number %}
+            <span class="font-mono font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-300 text-[11px]">OP: {{ patient.ip_op_number }}</span>
+            {% endif %}
+            {% if patient.daycare_number %}
+            <span class="font-mono font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-900 border border-blue-200 text-[11px]">DC: {{ patient.daycare_number }}</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Compact Patient Identity & Master Clinical Summary Card -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                
+                <!-- Left: Avatar, Name & Key Tags -->
+                <div class="flex items-start sm:items-center space-x-3.5 min-w-0">
+                    <!-- Photo / Initials Avatar -->
+                    <div class="relative shrink-0">
+                        {% if is_receptionist or is_manager or is_administrator %}
+                        <form method="POST" action="{% url 'patients:patient_photo_upload' patient.pk %}" enctype="multipart/form-data" id="patientPhotoForm" class="hidden">
+                            {% csrf_token %}
+                            <input type="file" name="photo" id="patientPhotoFileInput" accept="image/*" data-auto-submit="true">
+                        </form>
+                        <button type="button" data-trigger-click="#patientPhotoFileInput"
+                                title="Click to upload/change photo"
+                                class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-[#0528E3] text-white flex items-center justify-center font-black text-base overflow-hidden relative cursor-pointer group shadow-xs">
+                            {% if patient.photo %}
+                            <img src="{% url 'patients:patient_photo' patient.pk %}" alt="{{ patient.full_name }}" class="w-full h-full object-cover">
+                            {% else %}
+                            <span>{{ patient.first_name|first }}{{ patient.last_name|first }}</span>
+                            {% endif %}
+                            <div class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex flex-col items-center justify-center text-white">
+                                <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                            </div>
+                        </button>
+                        {% else %}
+                        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-[#0528E3] text-white flex items-center justify-center font-black text-base overflow-hidden shadow-xs">
+                            {% if patient.photo %}
+                            <img src="{% url 'patients:patient_photo' patient.pk %}" alt="{{ patient.full_name }}" class="w-full h-full object-cover">
+                            {% else %}
+                            <span>{{ patient.first_name|first }}{{ patient.last_name|first }}</span>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Name & Subtitle -->
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h1 class="text-lg sm:text-xl font-black text-slate-900 tracking-tight truncate">{{ patient.full_name }}</h1>
+                            
+                            <!-- Single Unified Status Badge -->
+                            <span class="px-2.5 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider rounded-md border flex items-center gap-1.5
+                                {% if patient.status == 'DECEASED' or patient.special_remarks == 'Deceased' %}bg-red-800 text-white border-red-900
+                                {% elif patient.status == 'ACTIVE' %}bg-emerald-50 text-emerald-800 border-emerald-300
+                                {% elif patient.status == 'INACTIVE' %}bg-amber-50 text-amber-800 border-amber-300
+                                {% elif patient.status == 'CLOSED' or patient.status == 'DISCHARGED' %}bg-slate-100 text-slate-700 border-slate-300
+                                {% else %}bg-slate-800 text-white border-slate-900{% endif %}">
+                                
+                                <span class="w-1.5 h-1.5 rounded-full
+                                    {% if patient.status == 'DECEASED' or patient.special_remarks == 'Deceased' %}bg-white
+                                    {% elif patient.status == 'ACTIVE' %}bg-emerald-500
+                                    {% elif patient.status == 'INACTIVE' %}bg-amber-500
+                                    {% else %}bg-slate-500{% endif %}">
+                                </span>
+
+                                {% if patient.status == 'DECEASED' or patient.special_remarks == 'Deceased' %}
+                                    <span>DECEASED</span>
+                                    {% if patient.date_of_death %}
+                                    <span class="text-[8.5px] font-mono text-red-200 font-bold">({{ patient.date_of_death|date:"d/m/Y" }})</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span>{{ patient.get_status_display }}</span>
+                                {% endif %}
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 mt-0.5 font-medium">
+                            <span class="font-mono text-[#0528E3] font-bold">{{ patient.hospice_number }}</span>
+                            {% if patient.ip_op_number %}
+                            <span>&bull;</span>
+                            <span class="font-mono text-amber-900 font-semibold">IP/OP: {{ patient.ip_op_number }}</span>
+                            {% endif %}
+                            {% if patient.hiv_status and clinical_access %}
+                            <span>&bull;</span>
+                            <span class="text-slate-700 font-semibold">HIV: <strong class="uppercase text-slate-900">{{ patient.hiv_status }}</strong></span>
+                            {% endif %}
+                            {% if patient.referred_by %}
+                            <span>&bull;</span>
+                            <span class="text-slate-600">Ref: <strong>{{ patient.referred_by }}</strong></span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Quick Action Buttons -->
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    {% if is_receptionist %}
+                    <a href="{% url 'patients:patient_id_card' patient.pk %}" target="_blank" 
+                       class="inline-flex items-center px-3 py-1.5 text-xs font-bold bg-[#0528E3] hover:bg-[#031B9E] text-white rounded-lg shadow-xs transition space-x-1">
+                        <i data-lucide="printer" class="w-3.5 h-3.5 text-red-300"></i>
+                        <span>Print ID</span>
+                    </a>
+                    <a href="{% url 'patients:patient_update' patient.pk %}" 
+                       class="inline-flex items-center px-3 py-1.5 text-xs font-bold bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg shadow-2xs transition space-x-1">
+                        <i data-lucide="edit-3" class="w-3.5 h-3.5 text-[#0528E3]"></i>
+                        <span>Edit</span>
+                    </a>
+                    <a href="{% url 'appointments:appointment_create' patient.pk %}" 
+                       class="inline-flex items-center px-3 py-1.5 text-xs font-bold bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg shadow-2xs transition space-x-1">
+                        <i data-lucide="calendar-plus" class="w-3.5 h-3.5 text-[#991B1B]"></i>
+                        <span>Schedule</span>
+                    </a>
+                    {% elif is_pharmacist %}
+                    <a href="{% url 'patients:patient_download_report' patient.pk %}" target="_blank" 
+                       class="inline-flex items-center px-3 py-1.5 text-xs font-bold bg-[#0528E3] hover:bg-[#031B9E] text-white rounded-lg shadow-xs transition space-x-1">
+                        <i data-lucide="file-down" class="w-3.5 h-3.5 text-amber-300"></i>
+                        <span>Report PDF</span>
+                    </a>
+                    <a href="{% url 'operations:pharmacy_dispense' %}" 
+                       class="inline-flex items-center px-3 py-1.5 text-xs font-bold bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg shadow-2xs transition space-x-1">
+                        <i data-lucide="package-check" class="w-3.5 h-3.5 text-emerald-600"></i>
+                        <span>Dispense Stock</span>
+                    </a>
+                    {% elif is_operations_manager %}
+                    <a href="{% url 'patients:patient_id_card' patient.pk %}" target="_blank" 
+                       class="inline-flex items-center px-3 py-1.5 text-xs font-bold bg-[#0528E3] hover:bg-[#031B9E] text-white rounded-lg shadow-xs transition space-x-1">
+                        <i data-lucide="printer" class="w-3.5 h-3.5 text-red-300"></i>
+                        <span>Print ID</span>
+                    </a>
+                    {% elif clinical_access %}
+                    <a href="{% url 'patients:patient_download_report' patient.pk %}" target="_blank" 
+                       class="inline-flex items-center px-2.5 py-1.5 text-xs font-bold bg-[#0528E3] hover:bg-[#031B9E] text-white rounded-lg shadow-xs transition space-x-1"
+                       title="Download Comprehensive Patient Clinical Dossier PDF">
+                        <i data-lucide="file-down" class="w-3.5 h-3.5 text-amber-300"></i>
+                        <span>Report PDF</span>
+                    </a>
+                    <a href="{% url 'encounters:encounter_create' patient.pk %}" 
+                       class="inline-flex items-center px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 rounded-lg shadow-2xs transition space-x-1">
+                        <i data-lucide="stethoscope" class="w-3.5 h-3.5 text-red-600"></i>
+                        <span>+ Encounter</span>
+                    </a>
+                    <a href="{% url 'symptoms:symptom_create' patient.pk %}" 
+                       class="inline-flex items-center px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 hover:bg-red-50 text-[#991B1B] rounded-lg shadow-2xs transition space-x-1">
+                        <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+                        <span>ESAS</span>
+                    </a>
+                    <a href="{% url 'assessments:assessment_create' patient.pk %}" 
+                       class="inline-flex items-center px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg shadow-2xs transition space-x-1">
+                        <i data-lucide="clipboard-plus" class="w-3.5 h-3.5 text-[#0528E3]"></i>
+                        <span>Assess</span>
+                    </a>
+                    <a href="{% url 'medications:medication_create' patient.pk %}" 
+                       class="inline-flex items-center px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg shadow-2xs transition space-x-1">
+                        <i data-lucide="pill" class="w-3.5 h-3.5 text-emerald-600"></i>
+                        <span>Prescribe</span>
+                    </a>
+                    <a href="{% url 'appointments:appointment_create' patient.pk %}" 
+                       class="inline-flex items-center px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg shadow-2xs transition space-x-1">
+                        <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+                        <span>Schedule</span>
+                    </a>
+                    {% if is_administrator %}
+                    <a href="{% url 'patients:patient_id_card' patient.pk %}" target="_blank" 
+                       class="inline-flex items-center px-2.5 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition" title="Print ID Card">
+                        <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                    </a>
+                    {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Compact Demographic Quick Metrics Strip -->
+            <div class="mt-3.5 pt-3 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div>
+                    <span class="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 block">Age / Sex</span>
+                    <span class="font-semibold text-slate-800">
+                        {% if patient.age %}{{ patient.age }} yrs{% endif %}
+                        {% if patient.sex and patient.sex != 'U' %}&bull; {{ patient.get_sex_display }}{% endif %}
+                        {% if not patient.age and patient.sex == 'U' %}--{% endif %}
+                    </span>
+                </div>
+                <div>
+                    <span class="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 block">Phone</span>
+                    <span class="font-semibold text-slate-800 font-mono">{{ patient.phone_number|default:"-" }}</span>
+                </div>
+                <div>
+                    <span class="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 block">Residence / County</span>
+                    <span class="font-semibold text-slate-800 truncate block">{{ patient.address|default:patient.county }}</span>
+                </div>
+                <div>
+                    <span class="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 block">Enrollment Date</span>
+                    <span class="font-semibold text-slate-800">{{ patient.registration_date|date:"d/m/Y" }}</span>
+                </div>
+            </div>
+
+            {% if clinical_access and patient.primary_diagnosis %}
+            <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center gap-2 text-xs">
+                <span class="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">Diagnosis:</span>
+                <span class="font-semibold text-slate-800 text-xs">{{ patient.primary_diagnosis }}</span>
+            </div>
+            {% endif %}
+
+            <!-- Clinical Alerts / Allergies Inline Strip if present -->
+            {% if clinical_access and patient.allergies or clinical_access and patient.clinical_alerts %}
+            <div class="mt-2.5 pt-2 border-t border-slate-100 flex flex-wrap gap-2 text-[11px]">
+                {% if patient.allergies %}
+                <div class="px-2.5 py-1 bg-red-50 text-red-800 rounded-lg border border-red-200 flex items-center space-x-1.5">
+                    <i data-lucide="alert-octagon" class="w-3.5 h-3.5 text-[#991B1B] shrink-0"></i>
+                    <span><strong>Allergies:</strong> {{ patient.allergies }}</span>
+                </div>
+                {% endif %}
+                {% if patient.clinical_alerts %}
+                <div class="px-2.5 py-1 bg-amber-50 text-amber-800 rounded-lg border border-amber-200 flex items-center space-x-1.5">
+                    <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
+                    <span><strong>Alert:</strong> {{ patient.clinical_alerts }}</span>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Longitudinal Clinical Workspace Tabs -->
+    <div id="patient-detail-tabs" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        
+        <!-- Compact Tab Navigation Bar -->
+        <div class="border-b border-slate-200 bg-slate-50/80 px-3 sm:px-5 flex flex-wrap gap-1 text-xs font-bold">
+            <button type="button" data-detail-tab="biodata"
+                    class="py-2.5 px-3 border-b-2 border-[#0528E3] text-[#0528E3] bg-white shadow-2xs transition flex items-center space-x-1.5 rounded-t-lg cursor-pointer">
+                <i data-lucide="user" class="w-3.5 h-3.5"></i>
+                <span>General Data & NOK</span>
+            </button>
+
+            <button type="button" data-detail-tab="caregivers"
+                    class="py-2.5 px-3 border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/60 transition flex items-center space-x-1.5 rounded-t-lg cursor-pointer">
+                <i data-lucide="heart-handshake" class="w-3.5 h-3.5 text-cyan-700"></i>
+                <span>Caregivers ({{ patient.caregivers.count }})</span>
+            </button>
+
+            {% if clinical_access %}
+            <button type="button" data-detail-tab="timeline"
+                    class="py-2.5 px-3 border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/60 transition flex items-center space-x-1.5 rounded-t-lg cursor-pointer">
+                <i data-lucide="history" class="w-3.5 h-3.5"></i>
+                <span>Clinical Timeline & Encounters ({{ encounters|length }})</span>
+            </button>
+
+            <button type="button" data-detail-tab="history"
+                    class="py-2.5 px-3 border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/60 transition flex items-center space-x-1.5 rounded-t-lg cursor-pointer">
+                <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
+                <span>History & Assessments ({{ assessments|length }})</span>
+            </button>
+            {% endif %}
+
+            {% if clinical_access or is_pharmacist %}
+            <button type="button" data-detail-tab="medications"
+                    class="py-2.5 px-3 border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/60 transition flex items-center space-x-1.5 rounded-t-lg cursor-pointer">
+                <i data-lucide="pill" class="w-3.5 h-3.5"></i>
+                <span>Medications ({{ medications|length }})</span>
+            </button>
+            {% endif %}
+
+            {% if clinical_access %}
+            <button type="button" data-detail-tab="symptoms"
+                    class="py-2.5 px-3 border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/60 transition flex items-center space-x-1.5 rounded-t-lg cursor-pointer">
+                <i data-lucide="trending-up" class="w-3.5 h-3.5 text-[#991B1B]"></i>
+                <span>ESAS Symptom Trends ({{ recent_symptoms|length }})</span>
+            </button>
+
+            <button type="button" data-detail-tab="careplan"
+                    class="py-2.5 px-3 border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/60 transition flex items-center space-x-1.5 rounded-t-lg cursor-pointer">
+                <i data-lucide="target" class="w-3.5 h-3.5"></i>
+                <span>Care Plan</span>
+            </button>
+            {% endif %}
+        </div>
+
+        <div class="p-4 sm:p-6">
+            <!-- TAB 1: General Patient Data & Bio-Data -->
+            <div data-detail-panel="biodata" class="space-y-4">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <!-- Left: Bio-Data & Next of Kin -->
+                    <div class="{% if can_schedule %}lg:col-span-8{% else %}lg:col-span-12{% endif %} space-y-4">
+                        <!-- Patients Bio-Data Card -->
+                        <div class="bg-slate-50/70 rounded-xl p-4 border border-slate-200 space-y-3">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
+                                <i data-lucide="id-card" class="w-3.5 h-3.5 text-[#0528E3]"></i>
+                                Guru Nanak Hospital Patients Bio-Data
+                            </h3>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Patient ID</span>
+                                    <span class="font-mono font-bold text-[#0528E3]">{{ patient.hospice_number }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">IP/OP No</span>
+                                    <span class="font-mono font-bold text-slate-800">{{ patient.ip_op_number|default:"N/A" }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Daycare No</span>
+                                    <span class="font-mono font-bold text-slate-800">{{ patient.daycare_number|default:"N/A" }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">First Name</span>
+                                    <span class="font-bold text-slate-800">{{ patient.first_name }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">SurName / Middle</span>
+                                    <span class="font-bold text-slate-800">{{ patient.middle_name|default:"-" }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Last Name</span>
+                                    <span class="font-bold text-slate-800">{{ patient.last_name }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Mobile Phone</span>
+                                    <span class="font-mono font-semibold text-slate-800">{{ patient.phone_number|default:"-" }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Residence</span>
+                                    <span class="font-semibold text-slate-800">{{ patient.address|default:patient.county }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">E-mail</span>
+                                    <span class="font-semibold text-slate-800">{{ patient.email|default:"NA" }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Age / Sex</span>
+                                    <span class="font-semibold text-slate-800">{{ patient.age|default:"-" }} yrs &bull; {{ patient.get_sex_display }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Marital Status</span>
+                                    <span class="font-semibold text-slate-800">{{ patient.get_marital_status_display }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Enrollment Date</span>
+                                    <span class="font-semibold text-slate-800">{{ patient.registration_date|date:"d/m/Y" }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Next of Kin Card -->
+                        <div class="bg-red-50/30 rounded-xl p-4 border border-red-200/70 space-y-3">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
+                                <i data-lucide="users" class="w-3.5 h-3.5 text-[#991B1B]"></i>
+                                Next of Kin Information
+                            </h3>
+
+                            {% for nok in patient.next_of_kin.all %}
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs bg-white p-3 rounded-lg border border-red-100">
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">NOK Name</span>
+                                    <span class="font-bold text-slate-900">{{ nok.name }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Relationship</span>
+                                    <span class="font-semibold text-[#0528E3]">{{ nok.relationship }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Phone Number</span>
+                                    <span class="font-mono font-semibold text-slate-800">{{ nok.phone_number|default:"-" }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">County & Sub-County</span>
+                                    <span class="font-semibold text-slate-800">{{ nok.county }}{% if nok.sub_county %} / {{ nok.sub_county }}{% endif %}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Age / Gender</span>
+                                    <span class="font-semibold text-slate-800">{{ nok.age|default:"-" }} yrs &bull; {{ nok.gender|default:"-" }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Estate / Residence</span>
+                                    <span class="font-semibold text-slate-800">{{ nok.address|default:"-" }}</span>
+                                </div>
+                                {% if nok.nearest_stage %}
+                                <div class="col-span-2 sm:col-span-3 text-[11px] text-slate-700 bg-amber-50/60 px-2.5 py-1 rounded-md border border-amber-200/70 flex items-center gap-1.5">
+                                    <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-700"></i>
+                                    <span><strong>Nearest Stage / Bus Stop:</strong> {{ nok.nearest_stage }}</span>
+                                </div>
+                                {% endif %}
+                            </div>
+                            {% empty %}
+                            <div class="p-3 bg-white rounded-lg border border-red-100 text-xs text-slate-400 text-center">
+                                No Next of Kin registered on file.
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Right: Schedule Appointments Panel -->
+                    {% if can_schedule %}
+                    <div class="lg:col-span-4 bg-slate-50/70 rounded-xl p-4 border border-slate-200 space-y-3">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
+                            <i data-lucide="calendar" class="w-3.5 h-3.5 text-[#0528E3]"></i>
+                            Schedule Appointment
+                        </h3>
+                        
+                        <form method="POST" action="{% url 'appointments:appointment_create' patient.pk %}" class="space-y-2.5 text-xs">
+                            {% csrf_token %}
+                            <div>
+                                <label class="block text-[9.5px] font-bold uppercase text-slate-500 mb-0.5">Date</label>
+                                <input type="date" name="scheduled_date" required class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-[9.5px] font-bold uppercase text-slate-500 mb-0.5">Type</label>
+                                <select name="appointment_type" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white">
+                                    <option value="CLINIC_VISIT">Clinic Visit</option>
+                                    <option value="HOME_VISIT">Home Visit</option>
+                                    <option value="HOSPITAL_VISIT">Hospital Visit</option>
+                                    <option value="TELECONSULT">Teleconsultation</option>
+                                    <option value="DAY_CARE">Day Care</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[9.5px] font-bold uppercase text-slate-500 mb-0.5">Assigned Clinician</label>
+                                <select name="staff_member" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white">
+                                    <option value="">-- Select Clinician --</option>
+                                    {% for staff in clinical_staff_members %}
+                                    <option value="{{ staff.id }}">{{ staff.user.get_full_name }} ({{ staff.get_role_display }})</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[9.5px] font-bold uppercase text-slate-500 mb-0.5">Reason</label>
+                                <input type="text" name="reason" placeholder="e.g. Pain Review" required class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white">
+                            </div>
+                            <button type="submit" class="w-full py-2 bg-[#0528E3] hover:bg-[#031B9E] text-white font-bold rounded-lg transition">
+                                Book Appointment
+                            </button>
+                        </form>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- TAB 2: CAREGIVERS CIRCLE -->
+            <div data-detail-panel="caregivers" class="hidden p-6 space-y-6">
+                <div class="bg-cyan-50/30 rounded-xl p-5 border border-cyan-200/70 space-y-4">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-900 flex items-center gap-1.5">
+                        <i data-lucide="heart-handshake" class="w-4 h-4 text-cyan-700"></i>
+                        Guru Nanak Hospital Caregivers Register
+                    </h3>
+
+                    {% for cg in patient.caregivers.all %}
+                    <div class="bg-white rounded-xl p-4 border border-cyan-100 shadow-2xs space-y-3">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                            <div class="space-y-1.5">
+                                <h4 class="text-[9.5px] font-bold uppercase text-cyan-800 bg-cyan-50 px-2 py-0.5 rounded inline-block">
+                                    Caregiver Personal Information
+                                </h4>
+                                <div class="grid grid-cols-2 gap-2 pt-1">
+                                    <div>
+                                        <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Name</span>
+                                        <span class="font-bold text-slate-900">{{ cg.name }}</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Caregiver No</span>
+                                        <span class="font-mono text-slate-800">{{ cg.caregiver_number|default:"N/A" }}</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Gender / Age</span>
+                                        <span class="font-semibold text-slate-800">{{ cg.gender|default:"-" }} &bull; {{ cg.age|default:"-" }} yrs</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-slate-400 block text-[9.5px] font-bold uppercase">County & Area</span>
+                                        <span class="font-semibold text-slate-800">{{ cg.county }}{% if cg.sub_county %} / {{ cg.sub_county }}{% endif %}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <h4 class="text-[9.5px] font-bold uppercase text-cyan-800 bg-cyan-50 px-2 py-0.5 rounded inline-block">
+                                    Contact & Relationship
+                                </h4>
+                                <div class="grid grid-cols-2 gap-2 pt-1">
+                                    <div>
+                                        <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Phone No</span>
+                                        <span class="font-mono font-bold text-slate-900">{{ cg.phone_number|default:"-" }}</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Relationship</span>
+                                        <span class="font-semibold text-[#0528E3]">{{ cg.relationship }}</span>
+                                    </div>
+                                    <div class="col-span-2">
+                                        <span class="text-slate-400 block text-[9.5px] font-bold uppercase">Estate / Residence</span>
+                                        <span class="font-semibold text-slate-800">{{ cg.address|default:"-" }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {% if cg.nearest_stage %}
+                        <div class="text-[11px] text-slate-700 bg-amber-50/60 px-2.5 py-1 rounded-md border border-amber-200/70 flex items-center gap-1.5">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-700"></i>
+                            <span><strong>Nearest Stage / Bus Stop:</strong> {{ cg.nearest_stage }}</span>
+                        </div>
+                        {% endif %}
+
+                        {% if cg.notes %}
+                        <div class="pt-2 border-t border-slate-100">
+                            <span class="text-slate-400 block text-[9.5px] font-bold uppercase mb-0.5">Caregiver Notes:</span>
+                            <p class="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-lg border border-slate-200 whitespace-pre-line">{{ cg.notes }}</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% empty %}
+                    <div class="p-4 text-center text-xs text-slate-400 bg-white rounded-xl border border-cyan-100">
+                        No caregiver records registered for this patient yet.
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% if clinical_access %}
+            <!-- TAB 3: Clinical Timeline & Encounters -->
+            <div data-detail-panel="timeline" class="hidden space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900">Longitudinal Care Progress</h3>
+                    {% if not is_receptionist %}
+                    <a href="{% url 'encounters:encounter_create' patient.pk %}" class="text-xs font-bold text-[#0528E3] hover:underline">
+                        + Log Encounter
+                    </a>
+                    {% endif %}
+                </div>
+
+                <div class="relative border-l-2 border-slate-200 ml-3 space-y-4">
+                    {% for enc in encounters %}
+                    <div class="relative pl-5">
+                        <div class="absolute -left-2 top-1.5 w-4 h-4 rounded-full bg-[#0528E3] border-2 border-white"></div>
+                        <div class="bg-slate-50/80 rounded-xl p-3.5 border border-slate-200 space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase bg-blue-100 text-[#0528E3]">
+                                    {{ enc.get_encounter_type_display }}
+                                </span>
+                                <span class="text-xs text-slate-500 font-medium">{{ enc.encounter_date|date:"d M Y" }}</span>
+                            </div>
+                            <h4 class="text-xs font-bold text-slate-900">{{ enc.reason }}</h4>
+                            <p class="text-xs text-slate-600 whitespace-pre-line leading-relaxed">{{ enc.clinical_notes }}</p>
+                            {% if enc.interventions_performed %}
+                            <div class="p-2 bg-white rounded-lg border border-slate-200 text-xs text-slate-700">
+                                <strong>Interventions:</strong> {{ enc.interventions_performed }}
+                            </div>
+                            {% endif %}
+                            <div class="text-[10px] text-slate-400 pt-0.5">
+                                Recorded by {{ enc.recorded_by.display_name }} &bull; Location: {{ enc.location }}
+                            </div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="p-4 text-center text-xs text-slate-400">No clinical encounters recorded yet.</div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- TAB 4: Patient History & Assessments -->
+            <div data-detail-panel="history" class="hidden space-y-5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
+                        <i data-lucide="clipboard-list" class="w-3.5 h-3.5 text-[#0528E3]"></i>
+                        Patient Clinical History & Diagnostic Assessments
+                    </h3>
+                    {% if not is_receptionist %}
+                    <a href="{% url 'assessments:assessment_create' patient.pk %}" class="inline-flex items-center px-2.5 py-1 text-xs font-bold bg-[#0528E3] text-white rounded-lg hover:bg-[#031B9E] transition">
+                        <i data-lucide="plus" class="w-3 h-3 mr-1"></i> New Assessment
+                    </a>
+                    {% endif %}
+                </div>
+
+                <!-- Clinical Dossier Summary Card (From Access & Clinical Records) -->
+                <div class="bg-blue-50/50 rounded-xl p-4 border border-blue-200/80 space-y-3">
+                    <div class="flex items-center justify-between border-b border-blue-200/60 pb-2">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-[#0528E3] flex items-center gap-1.5">
+                            <i data-lucide="activity" class="w-3.5 h-3.5 text-[#991B1B]"></i>
+                            Hospital Clinical Profile & Baseline History
+                        </span>
+                        {% if patient.special_remarks == 'Deceased' %}
+                        <span class="px-2 py-0.5 rounded text-[9.5px] font-bold bg-red-100 text-red-900 border border-red-200">
+                            Deceased {% if patient.date_of_death %}({{ patient.date_of_death|date:"d/m/Y" }}){% endif %}
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div class="space-y-2">
+                            <div>
+                                <span class="text-[10px] font-bold uppercase text-slate-500 block">Primary Diagnosis</span>
+                                <span class="font-bold text-slate-900">{{ patient.primary_diagnosis|default:"General Outpatient Care" }}</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-bold uppercase text-slate-500 block">Past Medical History</span>
+                                <span class="text-slate-800 font-medium">{{ patient.past_medical_history|default:patient.primary_diagnosis|default:"None recorded" }}</span>
+                            </div>
+                            {% if patient.referred_by %}
+                            <div>
+                                <span class="text-[10px] font-bold uppercase text-slate-500 block">Referred By</span>
+                                <span class="text-slate-800 font-semibold">{{ patient.referred_by }}</span>
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="space-y-2">
+                            <div>
+                                <span class="text-[10px] font-bold uppercase text-slate-500 block">Present Clinical Notes</span>
+                                <span class="text-slate-800 font-medium whitespace-pre-line">{{ patient.present_medical_notes|default:patient.notes|default:"Routine clinical review" }}</span>
+                            </div>
+                            {% if patient.other_medical_notes %}
+                            <div>
+                                <span class="text-[10px] font-bold uppercase text-slate-500 block">Other Medical Notes</span>
+                                <span class="text-slate-800 font-medium">{{ patient.other_medical_notes }}</span>
+                            </div>
+                            {% endif %}
+                            {% if patient.cause_of_death %}
+                            <div class="p-2 bg-red-100/70 border border-red-200 rounded-lg">
+                                <span class="text-[10px] font-bold uppercase text-red-950 block">Cause of Death Notes</span>
+                                <span class="text-red-900 font-medium text-xs">{{ patient.cause_of_death }}</span>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detailed Assessment Timeline Cards -->
+                <div class="space-y-3">
+                    <h4 class="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Formal Assessments Log ({{ assessments|length }})
+                    </h4>
+
+                    {% for ass in assessments %}
+                    <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-2xs space-y-2.5">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                            <span class="px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase bg-blue-100 text-[#0528E3]">
+                                {{ ass.get_assessment_type_display }}
+                            </span>
+                            <span class="text-xs text-slate-500 font-medium">{{ ass.assessment_date|date:"d M Y" }}</span>
+                        </div>
+                        <p class="text-xs text-slate-700 whitespace-pre-line leading-relaxed">{{ ass.clinical_summary }}</p>
+                        <div class="text-[10px] text-slate-400 pt-1 border-t border-slate-100 flex items-center justify-between">
+                            <span>Assessed by: <strong>{{ ass.assessor.display_name|default:"Guru Nanak Hospital Clinician" }}</strong></span>
+                            <span class="font-mono text-slate-400">ID: {{ ass.id|stringformat:".8s" }}</span>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="p-4 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-slate-200">
+                        No additional formal assessments on record.
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            {% if clinical_access or is_pharmacist %}
+            <!-- TAB 5: Medications -->
+            <div data-detail-panel="medications" class="hidden space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900">Current & Historical Prescriptions</h3>
+                    {% if not is_receptionist and not is_pharmacist %}
+                    <a href="{% url 'medications:medication_create' patient.pk %}" class="text-xs font-bold text-[#0528E3] hover:underline">
+                        + Prescribe
+                    </a>
+                    {% endif %}
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs border border-slate-200 rounded-xl overflow-hidden">
+                        <thead class="bg-slate-100/80 text-[10px] font-bold uppercase text-slate-600">
+                            <tr>
+                                <th class="p-2.5">Medication</th>
+                                <th class="p-2.5">Dosage / Route</th>
+                                <th class="p-2.5">Frequency</th>
+                                <th class="p-2.5">Start Date</th>
+                                <th class="p-2.5">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for med in medications %}
+                            <tr class="hover:bg-slate-50">
+                                <td class="p-2.5 font-bold text-slate-900">{{ med.medication_name }}</td>
+                                <td class="p-2.5 text-slate-600">{{ med.dosage }} &bull; {{ med.get_route_display }}</td>
+                                <td class="p-2.5 text-slate-600">{{ med.frequency }}</td>
+                                <td class="p-2.5 text-slate-500 font-mono">{{ med.start_date|date:"d/m/Y" }}</td>
+                                <td class="p-2.5">
+                                    <span class="px-2 py-0.5 text-[9px] font-bold uppercase rounded
+                                        {% if med.status == 'ACTIVE' %}bg-emerald-100 text-emerald-800
+                                        {% elif med.status == 'DISCONTINUED' %}bg-red-100 text-red-800
+                                        {% else %}bg-slate-100 text-slate-700{% endif %}">
+                                        {{ med.get_status_display }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="p-4 text-center text-slate-400 text-xs">No medication records.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if clinical_access %}
+            <!-- TAB 6: ESAS Symptom Trends -->
+            <div data-detail-panel="symptoms" class="hidden space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900">ESAS Symptom Trends ({{ recent_symptoms|length }})</h3>
+                    {% if not is_receptionist %}
+                    <a href="{% url 'symptoms:symptom_create' patient.pk %}" class="text-xs font-bold text-[#991B1B] hover:underline">
+                        + Record ESAS
+                    </a>
+                    {% endif %}
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {% for sym in recent_symptoms %}
+                    <div class="bg-slate-50/80 p-3.5 rounded-xl border border-slate-200 space-y-1.5 text-xs">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-slate-800">{{ sym.recorded_at|date:"d M Y H:i" }}</span>
+                            <span class="px-2 py-0.5 rounded text-[9.5px] font-bold bg-amber-100 text-amber-900">
+                                Distress: {{ sym.total_distress_score }}/100
+                            </span>
+                        </div>
+                        {% if sym.clinical_notes %}
+                        <p class="text-slate-600 text-xs">{{ sym.clinical_notes }}</p>
+                        {% endif %}
+                    </div>
+                    {% empty %}
+                    <div class="col-span-full p-4 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-slate-200">
+                        No ESAS assessments recorded yet.
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- TAB 7: Care Plan & Care Team -->
+            <div data-detail-panel="careplan" class="hidden space-y-4">
+                {% if care_plan %}
+                <div class="bg-slate-50/80 rounded-xl p-4 border border-slate-200 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-bold text-slate-900">{{ care_plan.title|default:"Comprehensive Clinical Care Plan" }}</h4>
+                        <span class="text-[10px] text-slate-500 font-mono">Initiated: {{ care_plan.created_at|date:"d M Y" }}</span>
+                    </div>
+                    {% if care_plan.overall_goals %}
+                    <div class="text-xs text-slate-700 bg-white p-3 rounded-lg border border-slate-200">
+                        <strong>Care Goals:</strong> {{ care_plan.overall_goals }}
+                    </div>
+                    {% endif %}
+                </div>
+                {% else %}
+                <div class="p-4 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-slate-200">
+                    No formalized care plan on record.
+                </div>
+                {% endif %}
+
+                <!-- Multidisciplinary Care Team -->
+                <div class="space-y-2 pt-2">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700">Multidisciplinary Care Team</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                        {% for member in care_team %}
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs flex items-center space-x-3">
+                            <div class="w-8 h-8 rounded-lg bg-[#0528E3] text-white flex items-center justify-center font-bold text-xs">
+                                {{ member.staff_member.user.first_name|first }}
+                            </div>
+                            <div>
+                                <span class="font-bold text-slate-900 block">{{ member.staff_member.user.get_full_name }}</span>
+                                <span class="text-[10px] text-slate-500 font-semibold">{{ member.get_role_display }}</span>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div class="col-span-full p-3 text-xs text-slate-400 bg-slate-50 rounded-xl border border-slate-200 text-center">
+                            No multidisciplinary team members assigned yet.
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                {% if communications %}
+                <!-- Communications & Family Contacts -->
+                <div class="space-y-2 pt-2">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700">Communication & Caregiver Interactions</h4>
+                    <div class="space-y-2">
+                        {% for comm in communications %}
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1">
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-slate-900">{{ comm.contact_person }}</span>
+                                <span class="text-[10px] text-slate-400 font-mono">{{ comm.created_at|date:"d M Y" }}</span>
+                            </div>
+                            <p class="text-slate-600 text-xs">{{ comm.summary }}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+        </div>
+    </div>
+</div>
+
+<script nonce="{{ csp_nonce }}">
+(function() {
+    const tabBtns = document.querySelectorAll('[data-detail-tab]');
+    const tabPanels = document.querySelectorAll('[data-detail-panel]');
+    if (!tabBtns.length) return;
+
+    const activeClasses = ['border-[#0528E3]', 'text-[#0528E3]', 'bg-white', 'shadow-2xs'];
+    const inactiveClasses = ['border-transparent', 'text-slate-600', 'hover:text-slate-900', 'hover:bg-slate-100/60'];
+
+    function switchTab(tabName) {
+        tabBtns.forEach(function(btn) {
+            const isActive = btn.getAttribute('data-detail-tab') === tabName;
+            activeClasses.forEach(function(cls) { btn.classList.toggle(cls, isActive); });
+            inactiveClasses.forEach(function(cls) { btn.classList.toggle(cls, !isActive); });
+        });
+        tabPanels.forEach(function(panel) {
+            panel.classList.toggle('hidden', panel.getAttribute('data-detail-panel') !== tabName);
+        });
+    }
+
+    document.addEventListener('click', function(evt) {
+        const target = evt.target;
+        if (!(target instanceof Element)) return;
+        const btn = target.closest('[data-detail-tab]');
+        if (btn) {
+            switchTab(btn.getAttribute('data-detail-tab'));
+        }
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,460 @@
+{% extends 'base.html' %}
+
+{% block title %}Record & Task Deletion Governance - Guru Nanak Hospital HMS{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header & Breadcrumbs -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <div class="flex items-center space-x-2 text-xs text-slate-500 mb-1">
+                <a href="{% url 'operations:dashboard' %}" class="hover:text-[#0528E3] font-semibold flex items-center">
+                    <i data-lucide="arrow-left" class="w-3.5 h-3.5 mr-1"></i> Operations Dashboard
+                </a>
+                <span>/</span>
+                <span class="text-slate-900 font-bold">Deletion Governance & Auditing</span>
+            </div>
+            <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                <i data-lucide="shield-alert" class="w-6 h-6 text-rose-600"></i>
+                <span>Data & Task Deletion Approvals</span>
+            </h1>
+            <p class="text-xs text-slate-500 mt-0.5">Authoritative operations review for requested removals across patient records and completed appointment tasks.</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <a href="{% url 'appointments:calendar' %}" class="px-3.5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition flex items-center space-x-1.5">
+                <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                <span>Schedule Ledger</span>
+            </a>
+            <a href="{% url 'patients:patient_list' %}" class="px-3.5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition flex items-center space-x-1.5">
+                <i data-lucide="users" class="w-3.5 h-3.5"></i>
+                <span>Patient Directory</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Category Tabs: Patients vs Appointments -->
+    <div class="flex items-center space-x-2 border-b border-slate-200 pb-1">
+        <a href="{% url 'operations:deletion_requests' %}?tab=patients{% if selected_status %}&status={{ selected_status }}{% endif %}" 
+           class="px-4 py-2.5 rounded-xl text-xs font-black transition flex items-center gap-2 {% if current_tab != 'appointments' %}bg-[#0528E3] text-white shadow-xs{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+            <i data-lucide="user-x" class="w-4 h-4"></i>
+            <span>Patient Records</span>
+            {% if pending_count > 0 %}
+            <span class="px-1.5 py-0.2 text-[10px] rounded-full bg-rose-500 text-white font-mono">{{ pending_count }}</span>
+            {% endif %}
+        </a>
+
+        <a href="{% url 'operations:deletion_requests' %}?tab=appointments{% if selected_status %}&status={{ selected_status }}{% endif %}" 
+           class="px-4 py-2.5 rounded-xl text-xs font-black transition flex items-center gap-2 {% if current_tab == 'appointments' %}bg-[#0528E3] text-white shadow-xs{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+            <i data-lucide="calendar-x" class="w-4 h-4"></i>
+            <span>Completed Appointments & Tasks</span>
+            {% if appt_pending_count > 0 %}
+            <span class="px-1.5 py-0.2 text-[10px] rounded-full bg-rose-500 text-white font-mono">{{ appt_pending_count }}</span>
+            {% endif %}
+        </a>
+    </div>
+
+    <!-- Status Metric Cards for Current Tab -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {% if current_tab == 'appointments' %}
+        <a href="{% url 'operations:deletion_requests' %}?tab=appointments&status=PENDING" 
+           class="p-4 rounded-2xl border transition {% if selected_status == 'PENDING' or not selected_status %}bg-rose-50/70 border-rose-300 ring-2 ring-rose-500/20{% else %}bg-white border-slate-200 hover:bg-slate-50{% endif %}">
+            <div class="flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700 block">Pending Task Deletions</span>
+                    <span class="text-2xl font-black text-rose-900">{{ appt_pending_count }}</span>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-black">
+                    <i data-lucide="clock" class="w-5 h-5"></i>
+                </div>
+            </div>
+        </a>
+
+        <a href="{% url 'operations:deletion_requests' %}?tab=appointments&status=APPROVED" 
+           class="p-4 rounded-2xl border transition {% if selected_status == 'APPROVED' %}bg-slate-100 border-slate-400 ring-2 ring-slate-500/20{% else %}bg-white border-slate-200 hover:bg-slate-50{% endif %}">
+            <div class="flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 block">Approved & Closed</span>
+                    <span class="text-2xl font-black text-slate-900">{{ appt_approved_count }}</span>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center font-black">
+                    <i data-lucide="archive" class="w-5 h-5"></i>
+                </div>
+            </div>
+        </a>
+
+        <a href="{% url 'operations:deletion_requests' %}?tab=appointments&status=REJECTED" 
+           class="p-4 rounded-2xl border transition {% if selected_status == 'REJECTED' %}bg-emerald-50/70 border-emerald-300 ring-2 ring-emerald-500/20{% else %}bg-white border-slate-200 hover:bg-slate-50{% endif %}">
+            <div class="flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">Rejected (Preserved in Schedule)</span>
+                    <span class="text-2xl font-black text-emerald-900">{{ appt_rejected_count }}</span>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black">
+                    <i data-lucide="shield-check" class="w-5 h-5"></i>
+                </div>
+            </div>
+        </a>
+
+        {% else %}
+
+        <a href="{% url 'operations:deletion_requests' %}?tab=patients&status=PENDING" 
+           class="p-4 rounded-2xl border transition {% if selected_status == 'PENDING' or not selected_status %}bg-rose-50/70 border-rose-300 ring-2 ring-rose-500/20{% else %}bg-white border-slate-200 hover:bg-slate-50{% endif %}">
+            <div class="flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700 block">Pending Patient Deletions</span>
+                    <span class="text-2xl font-black text-rose-900">{{ pending_count }}</span>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-black">
+                    <i data-lucide="clock" class="w-5 h-5"></i>
+                </div>
+            </div>
+        </a>
+
+        <a href="{% url 'operations:deletion_requests' %}?tab=patients&status=APPROVED" 
+           class="p-4 rounded-2xl border transition {% if selected_status == 'APPROVED' %}bg-slate-100 border-slate-400 ring-2 ring-slate-500/20{% else %}bg-white border-slate-200 hover:bg-slate-50{% endif %}">
+            <div class="flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 block">Approved & Closed</span>
+                    <span class="text-2xl font-black text-slate-900">{{ approved_count }}</span>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center font-black">
+                    <i data-lucide="archive" class="w-5 h-5"></i>
+                </div>
+            </div>
+        </a>
+
+        <a href="{% url 'operations:deletion_requests' %}?tab=patients&status=REJECTED" 
+           class="p-4 rounded-2xl border transition {% if selected_status == 'REJECTED' %}bg-emerald-50/70 border-emerald-300 ring-2 ring-emerald-500/20{% else %}bg-white border-slate-200 hover:bg-slate-50{% endif %}">
+            <div class="flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">Rejected (Preserved Files)</span>
+                    <span class="text-2xl font-black text-emerald-900">{{ rejected_count }}</span>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black">
+                    <i data-lucide="shield-check" class="w-5 h-5"></i>
+                </div>
+            </div>
+        </a>
+        {% endif %}
+    </div>
+
+    <!-- Table Container -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">
+                {% if current_tab == 'appointments' %}Completed Appointment & Task Deletion Queue{% else %}Patient Record Deletion Requests Dossier{% endif %}
+            </h3>
+            {% if selected_status %}
+            <a href="{% url 'operations:deletion_requests' %}?tab={{ current_tab }}" class="text-[11px] font-bold text-[#0528E3] hover:underline">
+                Clear Status Filter
+            </a>
+            {% endif %}
+        </div>
+
+        <div class="overflow-x-auto">
+            {% if current_tab == 'appointments' %}
+            <!-- APPOINTMENT DELETIONS TABLE -->
+            <table class="w-full text-left text-xs divide-y divide-slate-100">
+                <thead class="bg-slate-50/80 text-[10px] font-bold uppercase text-slate-500 tracking-wider">
+                    <tr>
+                        <th class="px-4 py-3">Patient & Hospital No.</th>
+                        <th class="px-4 py-3">Appointment Details</th>
+                        <th class="px-4 py-3">Requested By & Date</th>
+                        <th class="px-4 py-3">Reason / Justification</th>
+                        <th class="px-4 py-3 text-center">Status</th>
+                        <th class="px-4 py-3 text-right">Review Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-medium">
+                    {% for req in appointment_deletion_requests %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <!-- Patient -->
+                        <td class="px-4 py-3.5 whitespace-nowrap">
+                            <div class="font-bold text-slate-900">{{ req.patient_name }}</div>
+                            <div class="text-[10px] text-[#0528E3] font-mono font-bold">{{ req.hospice_number }}</div>
+                        </td>
+
+                        <!-- Appointment Info -->
+                        <td class="px-4 py-3.5 whitespace-nowrap">
+                            <div class="font-bold text-slate-800">{{ req.scheduled_date|date:"d M Y" }}{% if req.scheduled_time %} at {{ req.scheduled_time|time:"H:i" }}{% endif %}</div>
+                            <div class="text-[10px] text-slate-500">{{ req.appointment_type }} &bull; <span class="font-semibold text-emerald-700">{{ req.appointment_status }}</span></div>
+                            {% if req.clinician_name %}<div class="text-[10px] text-slate-400">Clinician: {{ req.clinician_name }}</div>{% endif %}
+                        </td>
+
+                        <!-- Requested By -->
+                        <td class="px-4 py-3.5 whitespace-nowrap">
+                            <div class="font-semibold text-slate-800">{{ req.requested_by.display_name }}</div>
+                            <div class="text-[10px] text-slate-400 font-mono">{{ req.created_at|date:"d M Y, H:i" }}</div>
+                        </td>
+
+                        <!-- Reason -->
+                        <td class="px-4 py-3.5 max-w-xs">
+                            <div class="text-xs text-slate-700 leading-relaxed font-normal bg-slate-50 p-2 rounded-lg border border-slate-200/70">
+                                {{ req.reason }}
+                            </div>
+                            {% if req.review_notes %}
+                            <div class="mt-1.5 text-[10.5px] text-slate-500">
+                                <strong>Operations Note:</strong> {{ req.review_notes }}
+                            </div>
+                            {% endif %}
+                        </td>
+
+                        <!-- Status Badge -->
+                        <td class="px-4 py-3.5 whitespace-nowrap text-center">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider
+                                {% if req.status == 'PENDING' %}bg-rose-100 text-rose-800 border border-rose-300
+                                {% elif req.status == 'APPROVED' %}bg-slate-100 text-slate-700 border border-slate-300
+                                {% else %}bg-emerald-100 text-emerald-800 border border-emerald-300{% endif %}">
+                                {{ req.get_status_display }}
+                            </span>
+                        </td>
+
+                        <!-- Action Buttons -->
+                        <td class="px-4 py-3.5 whitespace-nowrap text-right">
+                            {% if req.status == 'PENDING' %}
+                            <div class="flex items-center justify-end space-x-1.5">
+                                <button type="button"
+                                        data-open-approve="true"
+                                        data-req-name="{{ req.patient_name }} ({{ req.scheduled_date|date:'d M Y' }})"
+                                        data-action-url="{% url 'operations:appointment_deletion_approve' req.id %}"
+                                        class="px-2.5 py-1 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition shadow-2xs cursor-pointer flex items-center space-x-1">
+                                    <i data-lucide="check" class="w-3.5 h-3.5 pointer-events-none"></i>
+                                    <span>Approve & Cancel</span>
+                                </button>
+                                <button type="button"
+                                        data-open-reject="true"
+                                        data-req-name="{{ req.patient_name }} ({{ req.scheduled_date|date:'d M Y' }})"
+                                        data-action-url="{% url 'operations:appointment_deletion_reject' req.id %}"
+                                        class="px-2.5 py-1 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer flex items-center space-x-1">
+                                    <i data-lucide="x" class="w-3.5 h-3.5 pointer-events-none"></i>
+                                    <span>Reject</span>
+                                </button>
+                            </div>
+                            {% else %}
+                            <div class="text-[10px] text-slate-400">
+                                Reviewed by {{ req.reviewed_by.display_name|default:"Operations" }}
+                                <div class="font-mono">{{ req.reviewed_at|date:"d M Y" }}</div>
+                            </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="px-6 py-12 text-center text-slate-400">
+                            <i data-lucide="check-circle" class="w-8 h-8 mx-auto text-emerald-400 mb-2"></i>
+                            <p class="font-bold text-slate-600">No appointment deletion requests found matching your filter.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            {% else %}
+            <!-- PATIENT DELETIONS TABLE -->
+            <table class="w-full text-left text-xs divide-y divide-slate-100">
+                <thead class="bg-slate-50/80 text-[10px] font-bold uppercase text-slate-500 tracking-wider">
+                    <tr>
+                        <th class="px-4 py-3">Patient Name & File No.</th>
+                        <th class="px-4 py-3">Requested By & Date</th>
+                        <th class="px-4 py-3">Justification / Reason</th>
+                        <th class="px-4 py-3 text-center">Status</th>
+                        <th class="px-4 py-3 text-right">Review Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-medium">
+                    {% for req in deletion_requests %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <!-- Patient -->
+                        <td class="px-4 py-3.5 whitespace-nowrap">
+                            <div class="font-bold text-slate-900">{{ req.patient_name }}</div>
+                            <div class="flex items-center space-x-1.5 text-[10px] text-slate-500 font-mono mt-0.5">
+                                <span class="font-bold text-[#0528E3]">{{ req.hospice_number }}</span>
+                                {% if req.ip_op_number %}
+                                <span>&bull;</span>
+                                <span class="text-amber-800">OP: {{ req.ip_op_number }}</span>
+                                {% endif %}
+                            </div>
+                        </td>
+
+                        <!-- Requested By -->
+                        <td class="px-4 py-3.5 whitespace-nowrap">
+                            <div class="font-semibold text-slate-800">{{ req.requested_by.display_name }}</div>
+                            <div class="text-[10px] text-slate-400 font-mono">{{ req.created_at|date:"d M Y, H:i" }}</div>
+                        </td>
+
+                        <!-- Reason -->
+                        <td class="px-4 py-3.5 max-w-sm">
+                            <div class="text-xs text-slate-700 leading-relaxed font-normal bg-slate-50 p-2 rounded-lg border border-slate-200/70">
+                                {{ req.reason }}
+                            </div>
+                            {% if req.review_notes %}
+                            <div class="mt-1.5 text-[10.5px] text-slate-500">
+                                <strong>Operations Note:</strong> {{ req.review_notes }}
+                            </div>
+                            {% endif %}
+                        </td>
+
+                        <!-- Status Badge -->
+                        <td class="px-4 py-3.5 whitespace-nowrap text-center">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider
+                                {% if req.status == 'PENDING' %}bg-rose-100 text-rose-800 border border-rose-300
+                                {% elif req.status == 'APPROVED' %}bg-slate-100 text-slate-700 border border-slate-300
+                                {% else %}bg-emerald-100 text-emerald-800 border border-emerald-300{% endif %}">
+                                {{ req.get_status_display }}
+                            </span>
+                        </td>
+
+                        <!-- Action Buttons -->
+                        <td class="px-4 py-3.5 whitespace-nowrap text-right">
+                            {% if req.status == 'PENDING' %}
+                            <div class="flex items-center justify-end space-x-1.5">
+                                <button type="button"
+                                        data-open-approve="true"
+                                        data-req-name="{{ req.patient_name }} ({{ req.hospice_number }})"
+                                        data-action-url="{% url 'operations:deletion_request_approve' req.id %}"
+                                        class="px-2.5 py-1 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition shadow-2xs cursor-pointer flex items-center space-x-1">
+                                    <i data-lucide="check" class="w-3.5 h-3.5 pointer-events-none"></i>
+                                    <span>Approve & Close</span>
+                                </button>
+                                <button type="button"
+                                        data-open-reject="true"
+                                        data-req-name="{{ req.patient_name }} ({{ req.hospice_number }})"
+                                        data-action-url="{% url 'operations:deletion_request_reject' req.id %}"
+                                        class="px-2.5 py-1 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer flex items-center space-x-1">
+                                    <i data-lucide="x" class="w-3.5 h-3.5 pointer-events-none"></i>
+                                    <span>Reject</span>
+                                </button>
+                            </div>
+                            {% else %}
+                            <div class="text-[10px] text-slate-400">
+                                Reviewed by {{ req.reviewed_by.display_name|default:"Operations" }}
+                                <div class="font-mono">{{ req.reviewed_at|date:"d M Y" }}</div>
+                            </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="px-6 py-12 text-center text-slate-400">
+                            <i data-lucide="check-circle" class="w-8 h-8 mx-auto text-emerald-400 mb-2"></i>
+                            <p class="font-bold text-slate-600">No patient deletion requests found matching your filter.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ================= APPROVAL MODAL ================= -->
+    <div id="deletion-approve-modal" data-modal-backdrop="true" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div class="w-12 h-12 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-black text-slate-900">Authorize Record Closure & Archival</h3>
+                <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                    You are authorizing file closure and archival for <strong id="approve-req-name" class="text-slate-900"></strong>. This action transitions the file status to Closed/Archived under healthcare governance policies.
+                </p>
+            </div>
+            <form id="deletion-approve-form" method="POST" action="" class="space-y-3">
+                {% csrf_token %}
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">Operations Authorization Notes (Optional)</label>
+                    <textarea name="review_notes" rows="2" placeholder="e.g. Verified duplicate/completed file, authorized for closure..." class="w-full text-xs p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 focus:outline-none"></textarea>
+                </div>
+                <div class="flex items-center justify-end space-x-2 pt-2">
+                    <button type="button" data-close-deletion-modal="true" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-4 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-xs transition cursor-pointer">
+                        Confirm Closure & Archive
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= REJECTION MODAL ================= -->
+    <div id="deletion-reject-modal" data-modal-backdrop="true" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div class="w-12 h-12 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                <i data-lucide="shield" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-black text-slate-900">Reject Deletion Request</h3>
+                <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Rejecting deletion for <strong id="reject-req-name" class="text-slate-900"></strong>. The record will remain active.
+                </p>
+            </div>
+            <form id="deletion-reject-form" method="POST" action="" class="space-y-3">
+                {% csrf_token %}
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">Reason for Rejection <span class="text-rose-600">*</span></label>
+                    <textarea name="review_notes" rows="2" required placeholder="e.g. Clinical history must be retained, active care episode..." class="w-full text-xs p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none"></textarea>
+                </div>
+                <div class="flex items-center justify-end space-x-2 pt-2">
+                    <button type="button" data-close-deletion-modal="true" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-4 py-2 text-xs font-bold bg-[#0528E3] hover:bg-[#031B9E] text-white rounded-xl shadow-xs transition cursor-pointer">
+                        Reject Request
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script nonce="{{ csp_nonce }}">
+(function() {
+    const approveModal = document.getElementById('deletion-approve-modal');
+    const rejectModal = document.getElementById('deletion-reject-modal');
+    const approveForm = document.getElementById('deletion-approve-form');
+    const rejectForm = document.getElementById('deletion-reject-form');
+    const approveName = document.getElementById('approve-req-name');
+    const rejectName = document.getElementById('reject-req-name');
+
+    function closeAll() {
+        if (approveModal) approveModal.classList.add('hidden');
+        if (rejectModal) rejectModal.classList.add('hidden');
+    }
+
+    document.addEventListener('click', function(evt) {
+        const target = evt.target;
+        if (!(target instanceof Element)) return;
+
+        const openApprove = target.closest('[data-open-approve="true"]');
+        if (openApprove) {
+            if (approveForm) approveForm.action = openApprove.getAttribute('data-action-url') || '';
+            if (approveName) approveName.textContent = openApprove.getAttribute('data-req-name') || '';
+            if (approveModal) approveModal.classList.remove('hidden');
+            return;
+        }
+
+        const openReject = target.closest('[data-open-reject="true"]');
+        if (openReject) {
+            if (rejectForm) rejectForm.action = openReject.getAttribute('data-action-url') || '';
+            if (rejectName) rejectName.textContent = openReject.getAttribute('data-req-name') || '';
+            if (rejectModal) rejectModal.classList.remove('hidden');
+            return;
+        }
+
+        if (target.closest('[data-close-deletion-modal="true"]') || target.hasAttribute('data-modal-backdrop')) {
+            closeAll();
+        }
+    });
+
+    document.addEventListener('keydown', function(evt) {
+        if (evt.key === 'Escape') closeAll();
+    });
+})();
+</script>
+{% endblock %}

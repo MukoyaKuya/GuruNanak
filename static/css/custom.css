@@ -1,0 +1,927 @@
+/* Guru Nanak Hospital Management System Custom Styles */
+
+/* Google Fonts: Sora */
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&display=swap');
+
+/* Matter Font Definitions & Fallback */
+@font-face {
+    font-family: 'Matter';
+    src: local('Matter'), local('Matter-Regular'), local('Matter Regular');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Matter';
+    src: local('Matter-Medium'), local('Matter Medium');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Matter';
+    src: local('Matter-SemiBold'), local('Matter SemiBold'), local('Matter-Bold'), local('Matter Bold');
+    font-weight: 600 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Matter';
+    src: local('Matter-Heavy'), local('Matter Heavy'), local('Matter-Black'), local('Matter Black');
+    font-weight: 800 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+/* Hide elements with x-cloak until Alpine.js has fully initialized */
+[x-cloak] {
+    display: none !important;
+}
+
+/* Cross-browser Role Card Selection (Works natively in Chrome, Firefox, Edge, Safari without JS) */
+.role-card-input:checked + .role-card-label {
+    background-color: #0528E3 !important;
+    color: #ffffff !important;
+    border-color: #0528E3 !important;
+    font-weight: 700 !important;
+    box-shadow: 0 4px 6px -1px rgba(5, 40, 227, 0.25), 0 2px 4px -2px rgba(5, 40, 227, 0.2) !important;
+}
+
+.role-card-input:checked + .role-card-label svg {
+    color: #FACF07 !important;
+}
+
+.role-card-label {
+    transition: all 0.15s ease-in-out;
+}
+
+.role-card-label:hover {
+    background-color: #eff4ff;
+    border-color: #1F66FB;
+}
+
+.role-card-input:checked + .role-card-label:hover {
+    background-color: #031B9E !important;
+}
+
+/* Global Font Variables & Base Rules */
+:root {
+    --font-main: 'Sora', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    --font-title: 'Matter', 'Sora', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+}
+
+body {
+    font-family: var(--font-main);
+}
+
+/* Titles and Headings use Matter font */
+h1, h2, h3, h4, h5, h6,
+.font-matter,
+.font-title,
+.font-heading {
+    font-family: var(--font-title);
+}
+/* Skip link (keyboard users) */
+.skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    z-index: 1000;
+    padding: 0.5rem 1rem;
+    background: #0528E3;
+    color: #fff;
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: none;
+    border-radius: 0 0 0.5rem 0;
+}
+.skip-link:focus {
+    left: 0.75rem;
+    top: 0.75rem;
+}
+
+/* Standalone error / admin-login pages (no Tailwind CDN) */
+.error-page {
+    min-height: 100vh;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    background: #f1f5f9;
+    color: #1e293b;
+}
+.error-card {
+    width: 100%;
+    max-width: 28rem;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 1rem;
+    padding: 2rem;
+    text-align: center;
+    box-shadow: 0 10px 15px -3px rgb(15 23 42 / 0.08);
+}
+.error-logo {
+    height: 3.5rem;
+    width: auto;
+    object-fit: contain;
+    margin: 0 auto 1rem;
+    display: block;
+}
+.error-kicker {
+    display: inline-block;
+    margin: 0 0 0.75rem;
+    padding: 0.2rem 0.7rem;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #0f172a;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+.error-card h1 {
+    margin: 0 0 0.5rem;
+    font-size: 1.5rem;
+    color: #0f172a;
+}
+.error-card p {
+    margin: 0 0 0.75rem;
+    font-size: 0.875rem;
+    color: #475569;
+    line-height: 1.5;
+}
+.error-actions {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+}
+.error-actions a,
+.admin-login-form button {
+    display: inline-block;
+    padding: 0.6rem 1rem;
+    border-radius: 0.75rem;
+    background: #0528E3;
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-decoration: none;
+    border: 0;
+    cursor: pointer;
+}
+.error-meta {
+    margin-top: 1rem;
+    font-size: 0.75rem;
+    color: #64748b;
+}
+.admin-login-form {
+    text-align: left;
+    margin-top: 1rem;
+}
+.admin-login-form label {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    margin: 0.75rem 0 0.25rem;
+    color: #334155;
+}
+.admin-login-form input[type="text"],
+.admin-login-form input[type="password"] {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.75rem;
+    font-size: 0.85rem;
+}
+.admin-login-form button {
+    width: 100%;
+    margin-top: 1rem;
+}
+.form-error {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+    border-radius: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    font-size: 0.75rem;
+    text-align: left;
+}
+
+/* Guru Nanak Hospital Brand Utility Classes */
+:root {
+    --gnh-blue: #0528E3;
+    --gnh-azure: #1F66FB;
+    --gnh-gold: #FACF07;
+    --gnh-deep: #031B9E;
+    --gnh-navy: #04104A;
+}
+
+.bg-\[\#0528E3\] { background-color: #0528E3; }
+.hover\:bg-\[\#031B9E\]:hover { background-color: #031B9E; }
+.bg-\[\#1F66FB\] { background-color: #1F66FB; }
+.bg-\[\#FACF07\] { background-color: #FACF07; }
+.bg-\[\#eff4ff\] { background-color: #eff4ff; }
+.bg-\[\#031052\] { background-color: #031052; }
+.bg-\[\#04104A\] { background-color: #04104A; }
+.bg-\[\#020A33\] { background-color: #020A33; }
+.bg-\[\#020A33\]\/90 { background-color: rgba(2, 10, 51, 0.9); }
+
+.text-\[\#0528E3\] { color: #0528E3; }
+.hover\:text-\[\#0528E3\]:hover { color: #0528E3; }
+.text-\[\#1F66FB\] { color: #1F66FB; }
+.text-\[\#FACF07\] { color: #FACF07; }
+
+.border-\[\#0528E3\] { border-color: #0528E3; }
+.border-\[\#1F66FB\] { border-color: #1F66FB; }
+.border-\[\#1F66FB\]\/30 { border-color: rgba(31, 102, 251, 0.3); }
+.border-\[\#FACF07\] { border-color: #FACF07; }
+.border-\[\#FACF07\]\/20 { border-color: rgba(250, 207, 7, 0.2); }
+.border-\[\#FACF07\]\/40 { border-color: rgba(250, 207, 7, 0.4); }
+.border-\[\#0E206B\] { border-color: #0E206B; }
+.border-t-4 { border-top-width: 4px; }
+.border-b-4 { border-bottom-width: 4px; }
+.border-b-\[\#0528E3\] { border-bottom-color: #0528E3; }
+
+.focus\:ring-\[\#0528E3\]:focus { --tw-ring-color: #0528E3; }
+.focus\:border-\[\#0528E3\]:focus { border-color: #0528E3; }
+
+.from-\[\#031052\] { --tw-gradient-from: #031052 var(--tw-gradient-from-position); --tw-gradient-to: rgb(3 16 82 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.via-\[\#0528E3\] { --tw-gradient-to: rgb(5 40 227 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), #0528E3 var(--tw-gradient-via-position), var(--tw-gradient-to); }
+.to-\[\#020A33\] { --tw-gradient-to: #020A33 var(--tw-gradient-to-position); }
+.from-\[\#0528E3\]\/60 { --tw-gradient-from: rgb(5 40 227 / 0.6) var(--tw-gradient-from-position); --tw-gradient-to: rgb(5 40 227 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.to-\[\#1F66FB\]\/35 { --tw-gradient-to: rgb(31 102 251 / 0.35) var(--tw-gradient-to-position); }
+.from-\[\#FACF07\]\/20 { --tw-gradient-from: rgb(250 207 7 / 0.2) var(--tw-gradient-from-position); --tw-gradient-to: rgb(250 207 7 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.via-\[\#1F66FB\]\/30 { --tw-gradient-to: rgb(31 102 251 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), rgb(31 102 251 / 0.3) var(--tw-gradient-via-position), var(--tw-gradient-to); }
+.from-\[\#1F66FB\]\/30 { --tw-gradient-from: rgb(31 102 251 / 0.3) var(--tw-gradient-from-position); --tw-gradient-to: rgb(31 102 251 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.to-\[\#FACF07\]\/15 { --tw-gradient-to: rgb(250 207 7 / 0.15) var(--tw-gradient-to-position); }
+.from-\[\#031052\]\/90 { --tw-gradient-from: rgb(3 16 82 / 0.9) var(--tw-gradient-from-position); --tw-gradient-to: rgb(3 16 82 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.via-\[\#031052\]\/45 { --tw-gradient-to: rgb(3 16 82 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), rgb(3 16 82 / 0.45) var(--tw-gradient-via-position), var(--tw-gradient-to); }
+.to-\[\#031052\]\/80 { --tw-gradient-to: rgb(3 16 82 / 0.8) var(--tw-gradient-to-position); }
+.opacity-35 { opacity: 0.35; }
+
+.h-18 { height: 4.5rem; }
+.w-18 { width: 4.5rem; }
+.shadow-\[0_25px_60px_rgba\(3\,16\,82\,0\.65\)\] { box-shadow: 0 25px 60px rgba(3, 16, 82, 0.65); }
+
+/* ================= DYNAMIC THEME PALETTE SYSTEM ================= */
+.theme-swatch-active {
+    outline: 2px solid #FACF07;
+    outline-offset: 2px;
+    transform: scale(1.06);
+}
+html[data-theme="white"] .theme-swatch-active {
+    outline-color: #000000;
+}
+html[data-theme="black"] .theme-swatch-active {
+    outline-color: #FFFFFF;
+}
+
+/* Color-themed variables for the 5 alternate primary palettes */
+html[data-theme="emerald"] {
+    --t-primary: #059669;
+    --t-hover: #047857;
+    --t-accent: #10B981;
+    --t-sidebar: #064E3B;
+    --t-sidebar-dark: #022C22;
+    --t-sidebar-border: #065F46;
+}
+html[data-theme="crimson"] {
+    --t-primary: #DC2626;
+    --t-hover: #B91C1C;
+    --t-accent: #EF4444;
+    --t-sidebar: #450A0A;
+    --t-sidebar-dark: #2A0606;
+    --t-sidebar-border: #7F1D1D;
+}
+html[data-theme="purple"] {
+    --t-primary: #7C3AED;
+    --t-hover: #6D28D9;
+    --t-accent: #8B5CF6;
+    --t-sidebar: #2E1065;
+    --t-sidebar-dark: #1E0A45;
+    --t-sidebar-border: #4C1D95;
+}
+html[data-theme="amber"] {
+    --t-primary: #D97706;
+    --t-hover: #B45309;
+    --t-accent: #F59E0B;
+    --t-sidebar: #451A03;
+    --t-sidebar-dark: #290F02;
+    --t-sidebar-border: #78350F;
+}
+html[data-theme="teal"] {
+    --t-primary: #0D9488;
+    --t-hover: #0F766E;
+    --t-accent: #14B8A6;
+    --t-sidebar: #134E4A;
+    --t-sidebar-dark: #0B302E;
+    --t-sidebar-border: #115E59;
+}
+
+/* Apply alternate primary color palettes (Emerald, Crimson, Purple, Amber, Teal) */
+html[data-theme="emerald"] .sidebar-shell,
+html[data-theme="crimson"] .sidebar-shell,
+html[data-theme="purple"] .sidebar-shell,
+html[data-theme="amber"] .sidebar-shell,
+html[data-theme="teal"] .sidebar-shell {
+    background-color: var(--t-sidebar) !important;
+    border-color: var(--t-sidebar-border) !important;
+}
+html[data-theme="emerald"] .sidebar-shell .bg-\[\#020A33\],
+html[data-theme="emerald"] .sidebar-shell .bg-\[\#020A33\]\/90,
+html[data-theme="emerald"] .sidebar-theme-box,
+html[data-theme="crimson"] .sidebar-shell .bg-\[\#020A33\],
+html[data-theme="crimson"] .sidebar-shell .bg-\[\#020A33\]\/90,
+html[data-theme="crimson"] .sidebar-theme-box,
+html[data-theme="purple"] .sidebar-shell .bg-\[\#020A33\],
+html[data-theme="purple"] .sidebar-shell .bg-\[\#020A33\]\/90,
+html[data-theme="purple"] .sidebar-theme-box,
+html[data-theme="amber"] .sidebar-shell .bg-\[\#020A33\],
+html[data-theme="amber"] .sidebar-shell .bg-\[\#020A33\]\/90,
+html[data-theme="amber"] .sidebar-theme-box,
+html[data-theme="teal"] .sidebar-shell .bg-\[\#020A33\],
+html[data-theme="teal"] .sidebar-shell .bg-\[\#020A33\]\/90,
+html[data-theme="teal"] .sidebar-theme-box {
+    background-color: var(--t-sidebar-dark) !important;
+    border-color: var(--t-sidebar-border) !important;
+}
+html[data-theme="emerald"] .bg-\[\#0528E3\],
+html[data-theme="crimson"] .bg-\[\#0528E3\],
+html[data-theme="purple"] .bg-\[\#0528E3\],
+html[data-theme="amber"] .bg-\[\#0528E3\],
+html[data-theme="teal"] .bg-\[\#0528E3\] {
+    background-color: var(--t-primary) !important;
+}
+html[data-theme="emerald"] .hover\:bg-\[\#031B9E\]:hover,
+html[data-theme="emerald"] .hover\:bg-\[\#0528E3\]:hover,
+html[data-theme="crimson"] .hover\:bg-\[\#031B9E\]:hover,
+html[data-theme="crimson"] .hover\:bg-\[\#0528E3\]:hover,
+html[data-theme="purple"] .hover\:bg-\[\#031B9E\]:hover,
+html[data-theme="purple"] .hover\:bg-\[\#0528E3\]:hover,
+html[data-theme="amber"] .hover\:bg-\[\#031B9E\]:hover,
+html[data-theme="amber"] .hover\:bg-\[\#0528E3\]:hover,
+html[data-theme="teal"] .hover\:bg-\[\#031B9E\]:hover,
+html[data-theme="teal"] .hover\:bg-\[\#0528E3\]:hover {
+    background-color: var(--t-hover) !important;
+}
+html[data-theme="emerald"] .text-\[\#0528E3\],
+html[data-theme="emerald"] .text-\[\#1F66FB\],
+html[data-theme="crimson"] .text-\[\#0528E3\],
+html[data-theme="crimson"] .text-\[\#1F66FB\],
+html[data-theme="purple"] .text-\[\#0528E3\],
+html[data-theme="purple"] .text-\[\#1F66FB\],
+html[data-theme="amber"] .text-\[\#0528E3\],
+html[data-theme="amber"] .text-\[\#1F66FB\],
+html[data-theme="teal"] .text-\[\#0528E3\],
+html[data-theme="teal"] .text-\[\#1F66FB\] {
+    color: var(--t-primary) !important;
+}
+html[data-theme="emerald"] .border-\[\#0528E3\],
+html[data-theme="crimson"] .border-\[\#0528E3\],
+html[data-theme="purple"] .border-\[\#0528E3\],
+html[data-theme="amber"] .border-\[\#0528E3\],
+html[data-theme="teal"] .border-\[\#0528E3\] {
+    border-color: var(--t-primary) !important;
+}
+html[data-theme="emerald"] header,
+html[data-theme="crimson"] header,
+html[data-theme="purple"] header,
+html[data-theme="amber"] header,
+html[data-theme="teal"] header {
+    border-bottom-color: var(--t-accent) !important;
+}
+
+/* ================= PURE WHITE THEME (Black text & components, logo intact) ================= */
+html[data-theme="white"],
+html[data-theme="white"] body,
+html[data-theme="white"] main {
+    background-color: #FFFFFF !important;
+    color: #000000 !important;
+}
+html[data-theme="white"] header {
+    background-color: #FFFFFF !important;
+    border-bottom: 2px solid #000000 !important;
+    color: #000000 !important;
+}
+html[data-theme="white"] .sidebar-shell {
+    background-color: #FFFFFF !important;
+    color: #000000 !important;
+    border-right: 1px solid #000000 !important;
+}
+html[data-theme="white"] .sidebar-shell a,
+html[data-theme="white"] .sidebar-shell span,
+html[data-theme="white"] .sidebar-shell i,
+html[data-theme="white"] .sidebar-shell svg {
+    color: #000000 !important;
+}
+html[data-theme="white"] .sidebar-shell a:hover {
+    background-color: #F3F4F6 !important;
+}
+html[data-theme="white"] .sidebar-shell a.bg-\[\#0528E3\],
+html[data-theme="white"] .bg-\[\#0528E3\] {
+    background-color: #000000 !important;
+    color: #FFFFFF !important;
+    border-color: #000000 !important;
+}
+html[data-theme="white"] .sidebar-shell a.bg-\[\#0528E3\] span,
+html[data-theme="white"] .sidebar-shell a.bg-\[\#0528E3\] svg,
+html[data-theme="white"] .sidebar-shell a.bg-\[\#0528E3\] i,
+html[data-theme="white"] .bg-\[\#0528E3\] span,
+html[data-theme="white"] .bg-\[\#0528E3\] svg {
+    color: #FFFFFF !important;
+}
+html[data-theme="white"] .sidebar-shell .bg-\[\#020A33\],
+html[data-theme="white"] .sidebar-shell .bg-\[\#020A33\]\/90,
+html[data-theme="white"] .sidebar-theme-box {
+    background-color: #F9FAFB !important;
+    border-color: #E5E7EB !important;
+}
+html[data-theme="white"] .text-\[\#0528E3\],
+html[data-theme="white"] .text-\[\#1F66FB\],
+html[data-theme="white"] .text-slate-900,
+html[data-theme="white"] .text-slate-800,
+html[data-theme="white"] .text-slate-700,
+html[data-theme="white"] .text-slate-600,
+html[data-theme="white"] .text-slate-500 {
+    color: #000000 !important;
+}
+html[data-theme="white"] .border-\[\#0528E3\],
+html[data-theme="white"] .border-\[\#FACF07\],
+html[data-theme="white"] .border-slate-200,
+html[data-theme="white"] .border-slate-300 {
+    border-color: #000000 !important;
+}
+html[data-theme="white"] .bg-slate-50,
+html[data-theme="white"] .bg-slate-100,
+html[data-theme="white"] .bg-blue-50,
+html[data-theme="white"] .bg-blue-50\/70 {
+    background-color: #FFFFFF !important;
+}
+
+/* ================= TRUE OLED BLACK THEME (Pure #000000 black surfaces + Guru Nanak #FACF07 gold accents) ================= */
+html[data-theme="black"],
+html[data-theme="black"] body,
+html[data-theme="black"] main {
+    background-color: #000000 !important;
+    color: #E5E5E5 !important;
+}
+html[data-theme="black"] header {
+    background-color: #000000 !important;
+    border-bottom: 1px solid #1F1F1F !important;
+    color: #FFFFFF !important;
+    box-shadow: none !important;
+}
+/* Navbar brand text: crisp white title + muted subtitle, logo intact */
+html[data-theme="black"] header .text-\[\#0528E3\] {
+    color: #FFFFFF !important;
+}
+html[data-theme="black"] header .text-\[\#1F66FB\] {
+    color: #A1A1AA !important;
+}
+html[data-theme="black"] .sidebar-shell {
+    background-color: #000000 !important;
+    color: #D4D4D8 !important;
+    border-right: 1px solid #1F1F1F !important;
+}
+html[data-theme="black"] .sidebar-shell .bg-\[\#020A33\],
+html[data-theme="black"] .sidebar-shell .bg-\[\#020A33\]\/90,
+html[data-theme="black"] .sidebar-theme-box {
+    background-color: #050505 !important;
+    border-color: #1F1F1F !important;
+}
+/* Active sidebar nav item: pure dark charcoal + clean uniform hairline border */
+html[data-theme="black"] .sidebar-shell a.bg-\[\#0528E3\] {
+    background: #121212 !important;
+    background-image: none !important;
+    color: #FACF07 !important;
+    border: 1px solid rgba(250, 207, 7, 0.28) !important;
+    box-shadow: none !important;
+}
+html[data-theme="black"] .sidebar-shell a.bg-\[\#0528E3\] span,
+html[data-theme="black"] .sidebar-shell a.bg-\[\#0528E3\] svg,
+html[data-theme="black"] .sidebar-shell a.bg-\[\#0528E3\] i {
+    color: #FACF07 !important;
+}
+html[data-theme="black"] .sidebar-shell a:not(.bg-\[\#0528E3\]):hover {
+    background-color: #121212 !important;
+    color: #FFFFFF !important;
+}
+
+/* Pure black / near-black cards with crisp neutral borders (zero blue tint, zero gradients) */
+html[data-theme="black"] .bg-white,
+html[data-theme="black"] .bg-white\/95,
+html[data-theme="black"] .bg-white\/90,
+html[data-theme="black"] .bg-white\/70 {
+    background: #0A0A0A !important;
+    background-image: none !important;
+    color: #E5E5E5 !important;
+    box-shadow: none !important;
+}
+html[data-theme="black"] .bg-gradient-to-r,
+html[data-theme="black"] .bg-gradient-to-l,
+html[data-theme="black"] .bg-gradient-to-t,
+html[data-theme="black"] .bg-gradient-to-b,
+html[data-theme="black"] .bg-gradient-to-br,
+html[data-theme="black"] .bg-gradient-to-tr,
+html[data-theme="black"] .bg-gradient-to-bl {
+    background-image: none !important;
+}
+html[data-theme="black"] .bg-slate-50,
+html[data-theme="black"] .bg-slate-50\/90,
+html[data-theme="black"] .bg-slate-50\/80,
+html[data-theme="black"] .bg-slate-50\/70,
+html[data-theme="black"] .bg-slate-50\/60,
+html[data-theme="black"] .bg-slate-50\/50,
+html[data-theme="black"] .bg-slate-50\/40,
+html[data-theme="black"] .bg-slate-100,
+html[data-theme="black"] .bg-slate-100\/90,
+html[data-theme="black"] .bg-slate-100\/80,
+html[data-theme="black"] .bg-slate-100\/60 {
+    background-color: #050505 !important;
+    color: #D4D4D8 !important;
+}
+html[data-theme="black"] .bg-slate-200,
+html[data-theme="black"] .bg-slate-200\/70,
+html[data-theme="black"] .bg-slate-300 {
+    background-color: #141414 !important;
+    color: #E5E5E5 !important;
+}
+html[data-theme="black"] .hover\:bg-slate-50:hover,
+html[data-theme="black"] .hover\:bg-slate-50\/90:hover,
+html[data-theme="black"] .hover\:bg-slate-100:hover,
+html[data-theme="black"] .hover\:bg-blue-50:hover {
+    background-color: #141414 !important;
+}
+/* Crisp neutral black-theme borders & dividers */
+html[data-theme="black"] .border-slate-100,
+html[data-theme="black"] .border-slate-200,
+html[data-theme="black"] .border-slate-200\/90,
+html[data-theme="black"] .border-slate-200\/80,
+html[data-theme="black"] .border-slate-300,
+html[data-theme="black"] .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html[data-theme="black"] .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #1F1F1F !important;
+}
+
+/* Clean executive typography hierarchy */
+html[data-theme="black"] .text-slate-900,
+html[data-theme="black"] .text-slate-800,
+html[data-theme="black"] h1,
+html[data-theme="black"] h2,
+html[data-theme="black"] h3,
+html[data-theme="black"] h4,
+html[data-theme="black"] strong {
+    color: #F8FAFC !important;
+}
+html[data-theme="black"] .text-slate-700,
+html[data-theme="black"] .text-slate-600 {
+    color: #CBD5E1 !important;
+}
+html[data-theme="black"] .text-slate-500,
+html[data-theme="black"] .text-slate-400 {
+    color: #8B97AD !important;
+}
+html[data-theme="black"] .text-\[\#0528E3\],
+html[data-theme="black"] .text-\[\#1F66FB\] {
+    color: #FACF07 !important;
+}
+
+/* Hero Guru Nanak Gold primary CTAs & active pagination/tabs (dark ink on #FACF07 gold) */
+html[data-theme="black"] .bg-\[\#0528E3\] {
+    background-color: #FACF07 !important;
+    color: #0B0E14 !important;
+    border-color: #FACF07 !important;
+    box-shadow: 0 4px 14px rgba(250, 207, 7, 0.22) !important;
+}
+html[data-theme="black"] .bg-\[\#0528E3\]:hover,
+html[data-theme="black"] .hover\:bg-\[\#031B9E\]:hover,
+html[data-theme="black"] .hover\:bg-\[\#0528E3\]:hover {
+    background-color: #E5BC00 !important;
+    color: #0B0E14 !important;
+}
+html[data-theme="black"] .bg-\[\#0528E3\] span,
+html[data-theme="black"] .bg-\[\#0528E3\] svg,
+html[data-theme="black"] .bg-\[\#0528E3\] i {
+    color: #0B0E14 !important;
+}
+/* Keep table/navbar initials avatars refined dark-elevated instead of bright yellow blocks */
+html[data-theme="black"] td .w-7.h-7.bg-\[\#0528E3\],
+html[data-theme="black"] header .w-9.h-9.bg-\[\#0528E3\] {
+    background-color: #1E2738 !important;
+    color: #F8FAFC !important;
+    border-color: #FACF07 !important;
+    box-shadow: none !important;
+}
+html[data-theme="black"] td .w-7.h-7.bg-\[\#0528E3\] span,
+html[data-theme="black"] header .w-9.h-9.bg-\[\#0528E3\] span {
+    color: #F8FAFC !important;
+}
+html[data-theme="black"] .border-\[\#0528E3\] {
+    border-color: #FACF07 !important;
+}
+
+/* Translucent glowing status badges, pills & KPI icon tiles (covers all -50, -100, and /opacity variants) */
+html[data-theme="black"] .bg-emerald-50,
+html[data-theme="black"] .bg-emerald-50\/60,
+html[data-theme="black"] .bg-emerald-50\/70,
+html[data-theme="black"] .bg-emerald-50\/95,
+html[data-theme="black"] .bg-emerald-100,
+html[data-theme="black"] .bg-emerald-100\/90,
+html[data-theme="black"] .bg-teal-50,
+html[data-theme="black"] .bg-teal-50\/40,
+html[data-theme="black"] .bg-teal-50\/50,
+html[data-theme="black"] .bg-teal-50\/80,
+html[data-theme="black"] .bg-teal-100,
+html[data-theme="black"] .bg-green-50 {
+    background-color: rgba(16, 185, 129, 0.15) !important;
+    color: #4ADE80 !important;
+    border-color: rgba(16, 185, 129, 0.32) !important;
+}
+html[data-theme="black"] .text-emerald-700,
+html[data-theme="black"] .text-emerald-800,
+html[data-theme="black"] .text-teal-700,
+html[data-theme="black"] .text-teal-800 {
+    color: #4ADE80 !important;
+}
+html[data-theme="black"] .bg-amber-50,
+html[data-theme="black"] .bg-amber-50\/40,
+html[data-theme="black"] .bg-amber-50\/50,
+html[data-theme="black"] .bg-amber-50\/60,
+html[data-theme="black"] .bg-amber-50\/70,
+html[data-theme="black"] .bg-amber-50\/80,
+html[data-theme="black"] .bg-amber-50\/95,
+html[data-theme="black"] .bg-amber-100,
+html[data-theme="black"] .bg-yellow-50,
+html[data-theme="black"] .bg-orange-50 {
+    background-color: rgba(250, 207, 7, 0.13) !important;
+    color: #FACF07 !important;
+    border-color: rgba(250, 207, 7, 0.3) !important;
+}
+html[data-theme="black"] .text-amber-700,
+html[data-theme="black"] .text-amber-800 {
+    color: #FACF07 !important;
+}
+html[data-theme="black"] .bg-red-50,
+html[data-theme="black"] .bg-red-50\/30,
+html[data-theme="black"] .bg-red-50\/40,
+html[data-theme="black"] .bg-red-50\/50,
+html[data-theme="black"] .bg-red-100,
+html[data-theme="black"] .bg-red-100\/70,
+html[data-theme="black"] .bg-red-100\/80,
+html[data-theme="black"] .bg-red-200,
+html[data-theme="black"] .bg-rose-50,
+html[data-theme="black"] .bg-rose-50\/30,
+html[data-theme="black"] .bg-rose-50\/40,
+html[data-theme="black"] .bg-rose-50\/60,
+html[data-theme="black"] .bg-rose-50\/70,
+html[data-theme="black"] .bg-rose-50\/80,
+html[data-theme="black"] .bg-rose-50\/95,
+html[data-theme="black"] .bg-rose-100,
+html[data-theme="black"] .bg-rose-200\/80 {
+    background-color: rgba(239, 68, 68, 0.15) !important;
+    color: #FCA5A5 !important;
+    border-color: rgba(239, 68, 68, 0.3) !important;
+}
+html[data-theme="black"] .text-red-700,
+html[data-theme="black"] .text-red-800,
+html[data-theme="black"] .text-rose-700,
+html[data-theme="black"] .text-rose-800,
+html[data-theme="black"] .text-\[\#991B1B\] {
+    color: #FCA5A5 !important;
+}
+html[data-theme="black"] .bg-purple-50,
+html[data-theme="black"] .bg-purple-100,
+html[data-theme="black"] .bg-indigo-50,
+html[data-theme="black"] .bg-indigo-50\/60,
+html[data-theme="black"] .bg-indigo-50\/80,
+html[data-theme="black"] .bg-violet-50 {
+    background-color: rgba(139, 92, 246, 0.16) !important;
+    color: #C4B5FD !important;
+    border-color: rgba(139, 92, 246, 0.32) !important;
+}
+html[data-theme="black"] .text-purple-700,
+html[data-theme="black"] .text-purple-800,
+html[data-theme="black"] .text-indigo-700,
+html[data-theme="black"] .text-indigo-800 {
+    color: #C4B5FD !important;
+}
+html[data-theme="black"] .bg-blue-50,
+html[data-theme="black"] .bg-blue-50\/30,
+html[data-theme="black"] .bg-blue-50\/40,
+html[data-theme="black"] .bg-blue-50\/50,
+html[data-theme="black"] .bg-blue-50\/60,
+html[data-theme="black"] .bg-blue-50\/70,
+html[data-theme="black"] .bg-blue-50\/80,
+html[data-theme="black"] .bg-blue-50\/90,
+html[data-theme="black"] .bg-blue-100,
+html[data-theme="black"] .bg-blue-100\/90,
+html[data-theme="black"] .bg-sky-50,
+html[data-theme="black"] .bg-sky-100,
+html[data-theme="black"] .bg-cyan-50,
+html[data-theme="black"] .bg-cyan-50\/30,
+html[data-theme="black"] .bg-cyan-50\/40 {
+    background-color: rgba(59, 130, 246, 0.14) !important;
+    color: #93C5FD !important;
+    border-color: rgba(59, 130, 246, 0.3) !important;
+}
+html[data-theme="black"] .text-blue-700,
+html[data-theme="black"] .text-blue-800,
+html[data-theme="black"] .text-sky-700,
+html[data-theme="black"] .text-cyan-700 {
+    color: #93C5FD !important;
+}
+html[data-theme="black"] a.bg-blue-50\/70:hover,
+html[data-theme="black"] a.bg-blue-50:hover {
+    background-color: #FACF07 !important;
+    color: #0B0E14 !important;
+    border-color: #FACF07 !important;
+}
+/* Ensure secondary buttons/pills with light borders stay crisp dark-elevated */
+html[data-theme="black"] .border-blue-100,
+html[data-theme="black"] .border-blue-200,
+html[data-theme="black"] .border-indigo-200,
+html[data-theme="black"] .border-emerald-200,
+html[data-theme="black"] .border-amber-200,
+html[data-theme="black"] .border-rose-200,
+html[data-theme="black"] .border-red-200,
+html[data-theme="black"] .border-purple-200,
+html[data-theme="black"] .border-teal-200 {
+    border-color: rgba(148, 163, 184, 0.24) !important;
+}
+
+/* Pure black form controls & login card */
+html[data-theme="black"] input,
+html[data-theme="black"] select,
+html[data-theme="black"] textarea {
+    background-color: #080808 !important;
+    color: #FFFFFF !important;
+    border-color: #262626 !important;
+}
+html[data-theme="black"] input:focus,
+html[data-theme="black"] select:focus,
+html[data-theme="black"] textarea:focus {
+    border-color: #FACF07 !important;
+    box-shadow: 0 0 0 2px rgba(250, 207, 7, 0.2) !important;
+}
+html[data-theme="black"] input::placeholder,
+html[data-theme="black"] textarea::placeholder {
+    color: #64748B !important;
+}
+
+/* ================= LOGIN / AUTH CARD POLISH ACROSS THEMES ================= */
+/* Alternate primary palettes: match checked role card to active theme */
+html[data-theme="emerald"] .role-card-input:checked + .role-card-label,
+html[data-theme="crimson"] .role-card-input:checked + .role-card-label,
+html[data-theme="purple"] .role-card-input:checked + .role-card-label,
+html[data-theme="amber"] .role-card-input:checked + .role-card-label,
+html[data-theme="teal"] .role-card-input:checked + .role-card-label {
+    background-color: var(--t-primary) !important;
+    border-color: var(--t-primary) !important;
+    color: #FFFFFF !important;
+}
+html[data-theme="white"] .role-card-input:checked + .role-card-label {
+    background-color: #000000 !important;
+    border-color: #000000 !important;
+    color: #FFFFFF !important;
+}
+html[data-theme="white"] .role-card-input:checked + .role-card-label svg {
+    color: #FFFFFF !important;
+}
+
+/* Obsidian & Gold (Black theme) Login Page: flat dark backdrop, frosted obsidian card, readable gold badge & flat role cards */
+html[data-theme="black"] .bg-\[\#031052\] {
+    background-color: #000000 !important;
+}
+html[data-theme="black"] .bg-gradient-to-br.from-\[\#031052\] {
+    background: #000000 !important;
+    background-image: none !important;
+}
+html[data-theme="black"] .from-\[\#031052\]\/90 {
+    background: rgba(0, 0, 0, 0.34) !important;
+    background-image: none !important;
+}
+/* Smooth translucent glassy effect on hover for Sign-In card (all themes) */
+.auth-glass-card {
+    transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease, backdrop-filter 0.3s ease, -webkit-backdrop-filter 0.3s ease;
+}
+.auth-glass-card:hover {
+    background-color: rgba(255, 255, 255, 0.72) !important;
+    backdrop-filter: blur(20px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+    border-color: rgba(255, 255, 255, 0.55) !important;
+    box-shadow: 0 28px 70px rgba(3, 16, 82, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.7) !important;
+}
+
+html[data-theme="black"] .max-w-\[420px\].bg-white {
+    background: rgba(8, 8, 8, 0.96) !important;
+    background-image: none !important;
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    border: 1px solid #222222 !important;
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85) !important;
+}
+html[data-theme="black"] .auth-glass-card:hover {
+    background: rgba(0, 0, 0, 0.56) !important;
+    background-image: none !important;
+    backdrop-filter: blur(22px) saturate(165%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(165%) !important;
+    border-color: rgba(255, 255, 255, 0.22) !important;
+    box-shadow: 0 32px 80px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+html[data-theme="black"] .bg-\[\#eff4ff\] {
+    background-color: rgba(250, 207, 7, 0.12) !important;
+    border-color: rgba(250, 207, 7, 0.32) !important;
+    color: #FACF07 !important;
+}
+html[data-theme="black"] .bg-\[\#eff4ff\] span {
+    color: #FACF07 !important;
+}
+html[data-theme="black"] .role-card-label {
+    background-color: #0A0A0A !important;
+    border-color: #222222 !important;
+    color: #D4D4D8 !important;
+}
+html[data-theme="black"] .role-card-label svg {
+    color: #A1A1AA !important;
+}
+html[data-theme="black"] .role-card-label:hover {
+    background-color: #141414 !important;
+    border-color: rgba(250, 207, 7, 0.45) !important;
+    color: #FFFFFF !important;
+}
+html[data-theme="black"] .role-card-input:checked + .role-card-label,
+html[data-theme="black"] .role-card-input:checked + .role-card-label:hover {
+    background: #141414 !important;
+    background-image: none !important;
+    border-color: #FACF07 !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 0 0 1px rgba(250, 207, 7, 0.35) !important;
+}
+html[data-theme="black"] .role-card-input:checked + .role-card-label svg {
+    color: #FACF07 !important;
+}
+
+/* ================= FLOATING COMMAND-CENTER SHELL (BreakOut Radar Style) ================= */
+.floating-topbar {
+    border-radius: 1rem;
+}
+html[data-theme="black"] .app-shell-canvas {
+    background-color: #000000 !important;
+}
+html[data-theme="black"] .floating-topbar {
+    background-color: #09090B !important;
+    border: 1px solid #1E1E22 !important;
+    box-shadow: none !important;
+}
+html[data-theme="black"] .sidebar-shell {
+    background-color: #09090B !important;
+    border: 1px solid #1E1E22 !important;
+}
+html[data-theme="black"] .sidebar-user-card,
+html[data-theme="black"] .sidebar-palette-btn,
+html[data-theme="black"] .sidebar-signout-btn {
+    background-color: #111114 !important;
+    border-color: #222227 !important;
+    color: #E4E4E7 !important;
+}
+html[data-theme="black"] .sidebar-user-card:hover,
+html[data-theme="black"] .sidebar-palette-btn:hover,
+html[data-theme="black"] .sidebar-signout-btn:hover {
+    background-color: #18181D !important;
+    border-color: #32323A !important;
+}
+html[data-theme="black"] .topbar-mode-pill {
+    background-color: #111114 !important;
+    border-color: #222227 !important;
+}
+html[data-theme="black"] .topbar-mode-btn[data-theme-swatch="black"] {
+    background-color: #1E1E24 !important;
+    color: #FFFFFF !important;
+}
+html:not([data-theme="black"]) .topbar-mode-btn[data-theme-swatch="blue"] {
+    background-color: #FFFFFF !important;
+    color: #0528E3 !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+html[data-theme="white"] .sidebar-user-card,
+html[data-theme="white"] .sidebar-palette-btn,
+html[data-theme="white"] .sidebar-signout-btn {
+    background-color: #F8FAFC !important;
+    border-color: #000000 !important;
+    color: #000000 !important;
+}
+@media (min-width: 1024px) {
+    .lg\:sticky { position: sticky; }
+    .lg\:top-3 { top: 0.75rem; }
+    .lg\:ml-3 { margin-left: 0.75rem; }
+    .lg\:my-3 { margin-top: 0.75rem; margin-bottom: 0.75rem; }
+    .lg\:rounded-2xl { border-radius: 1rem; }
+    .lg\:h-\[calc\(100vh-1\.5rem\)\] { height: calc(100vh - 1.5rem); }
+    .lg\:border { border-width: 1px; }
+}

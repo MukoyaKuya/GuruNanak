@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ user_role_display }} Workspace - Guru Nanak Hospital HMS{% endblock %}
+
+{% block content %}
+<div class="space-y-2.5">
+
+    <!-- Top Greeting & Dynamic Header Bar -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+            <h1 class="text-lg font-black text-slate-900 tracking-tight flex items-center space-x-1.5 leading-tight">
+                <span>Good day, {{ current_user.display_name }}</span>
+                <span class="text-base">👋</span>
+            </h1>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+                Here's what's happening in your <strong class="text-slate-800">{{ user_role_display }}</strong> workspace today.
+            </p>
+        </div>
+
+        <div class="flex items-center space-x-2">
+            <div class="inline-flex items-center space-x-1.5 px-2.5 py-1 bg-white rounded-lg border border-slate-200 shadow-2xs text-[11px] font-semibold text-slate-700">
+                <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
+                <span>{{ today|date:"l, d F Y" }}</span>
+            </div>
+            <a href="{% url 'patients:patient_list' %}" class="inline-flex items-center space-x-1 px-2.5 py-1 bg-white hover:bg-slate-50 rounded-lg border border-slate-200 shadow-2xs text-[11px] font-bold text-slate-700 transition">
+                <i data-lucide="filter" class="w-3.5 h-3.5 text-slate-400"></i>
+                <span>Filter</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- ================= DYNAMIC ROLE-SPECIFIC WORKSPACE ================= -->
+    {% if is_receptionist %}
+        {% include 'reporting/dashboards/receptionist_dashboard.html' %}
+    {% elif is_nurse %}
+        {% include 'reporting/dashboards/nurse_dashboard.html' %}
+    {% elif is_pharmacist %}
+        {% include 'reporting/dashboards/pharmacist_dashboard.html' %}
+    {% elif is_social_worker or is_counsellor %}
+        {% include 'reporting/dashboards/psychosocial_dashboard.html' %}
+    {% else %}
+        <!-- Default: Doctor / Clinical Officer / Administrator -->
+        {% include 'reporting/dashboards/doctor_dashboard.html' %}
+    {% endif %}
+
+    <!-- Bottom Compliance & Action Bar -->
+    <div class="bg-white rounded-xl px-3.5 py-2 border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-2">
+        <div class="flex items-center space-x-2 text-[11px] text-slate-500">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600 flex-shrink-0"></i>
+            <span>All clinical and operational records are monitored under strict hospital data governance and compliance.</span>
+        </div>
+        <a href="{% url 'accounts:profile' %}" 
+           class="inline-flex items-center px-3 py-1.5 text-[11px] font-bold bg-[#0528E3] hover:bg-[#031B9E] text-white rounded-lg shadow-2xs transition space-x-1.5 whitespace-nowrap">
+            <i data-lucide="settings-2" class="w-3.5 h-3.5 text-red-300"></i>
+            <span>My Profile & Settings</span>
+        </a>
+    </div>
+
+</div>
+{% endblock %}

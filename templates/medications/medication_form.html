@@ -1,0 +1,559 @@
+{% extends 'base.html' %}
+
+{% block title %}Prescribe Medication - {{ patient.full_name }} - Guru Nanak Hospital HMS{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto space-y-4">
+    
+    <!-- Top Header -->
+    <div class="flex items-center justify-between">
+        <div>
+            <a href="{% url 'patients:patient_detail' patient.pk %}" class="text-xs font-semibold text-[#0528E3] hover:underline inline-flex items-center gap-1 mb-1">
+                <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back to Patient Dossier
+            </a>
+            <h1 class="text-xl font-bold text-slate-900 tracking-tight">Record Clinical Prescription</h1>
+        </div>
+        <div class="text-right">
+            <span class="inline-block px-2.5 py-1 text-xs font-mono font-bold bg-slate-100 text-slate-700 rounded-md border border-slate-200">
+                {{ patient.hospice_number }}
+            </span>
+        </div>
+    </div>
+
+    <!-- Main Card with Integrated Patient Summary Header -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        
+        <!-- Compact Clinical Strip -->
+        <div class="bg-slate-50 border-b border-slate-200 px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+                <span class="font-bold text-slate-900">{{ patient.full_name }}</span>
+                <span class="text-slate-400">&bull;</span>
+                <span class="text-slate-600">{% if patient.age %}{{ patient.age }}y{% endif %} {{ patient.get_sex_display }}</span>
+                {% if patient.ip_op_number %}
+                <span class="text-slate-400">&bull;</span>
+                <span class="font-mono text-slate-600">OP: {{ patient.ip_op_number }}</span>
+                {% endif %}
+                <span class="text-slate-400">&bull;</span>
+                <span class="text-slate-700 font-medium">{{ patient.primary_diagnosis|default:"General Outpatient Care" }}</span>
+            </div>
+            <div>
+                {% if patient.allergies %}
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                    <i data-lucide="alert-circle" class="w-3 h-3 text-rose-600"></i> Allergies: {{ patient.allergies }}
+                </span>
+                {% else %}
+                <span class="text-[11px] text-slate-500 font-medium">No Known Allergies</span>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if patient.clinical_alerts %}
+        <div class="bg-amber-50/70 border-b border-amber-200/80 px-5 py-2 text-[11px] text-amber-900 flex items-center gap-1.5 font-medium">
+            <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
+            <span>{{ patient.clinical_alerts }}</span>
+        </div>
+        {% endif %}
+
+        <!-- Form Body -->
+        <form method="POST" id="med-form" class="p-5 space-y-4">
+            {% csrf_token %}
+
+            {% if form.errors %}
+            <div class="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800">
+                <p class="font-bold mb-1">Please fix the errors below:</p>
+                <ul class="list-disc pl-4 space-y-0.5">
+                    {% for field in form %}
+                        {% for error in field.errors %}
+                            <li>{{ field.label }}: {{ error }}</li>
+                        {% endfor %}
+                    {% endfor %}
+                    {% for error in form.non_field_errors %}
+                        <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <!-- Medication Autocomplete Field -->
+            <div class="relative" id="med-dropdown-wrapper">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                    Medication Name &amp; Formulation <span class="text-rose-600">*</span>
+                </label>
+                <div class="relative">
+                    <input type="text" 
+                           id="id_medication_name"
+                           name="medication_name" 
+                           value="{{ form.medication_name.value|default:'' }}"
+                           required
+                           autocomplete="off"
+                           placeholder="Search hospital formulary or type medication..."
+                           class="w-full pl-3 pr-8 py-2 text-xs border border-slate-300 rounded-lg text-slate-900 font-medium focus:ring-1 focus:ring-[#0528E3] focus:border-[#0528E3] focus:outline-none">
+                    <button type="button" 
+                            id="med-dropdown-toggle"
+                            class="absolute right-2 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                            aria-label="Toggle medication formulary list">
+                        <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Clean Formulary Dropdown -->
+                <div id="med-dropdown-panel"
+                     class="hidden absolute z-50 left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-lg text-xs divide-y divide-slate-100">
+                    <div id="med-dropdown-list" class="divide-y divide-slate-100"></div>
+                    <div id="med-dropdown-empty" class="hidden px-3 py-3 text-center text-slate-400 text-[11px]">
+                        No matching formulary item. Type custom drug name.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dosage Guidance (Amount | Unit | Formulation) -->
+            <div class="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200 space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="block text-xs font-bold text-slate-800">
+                        Dosage &amp; Formulation <span class="text-rose-600">*</span>
+                    </label>
+                    <span class="text-[10px] text-slate-500 font-medium">Amount &bull; Unit &bull; Form</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <!-- Amount -->
+                    <div class="sm:col-span-4">
+                        <label class="block text-[10px] font-semibold uppercase text-slate-500 mb-0.5">Amount</label>
+                        <input type="number" 
+                               id="med-dose-amount"
+                               step="any" 
+                               min="0" 
+                               value="10"
+                               placeholder="e.g. 10" 
+                               required
+                               class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg text-slate-900 bg-white font-semibold focus:ring-1 focus:ring-[#0528E3] focus:border-[#0528E3] focus:outline-none">
+                    </div>
+
+                    <!-- Unit -->
+                    <div class="sm:col-span-4">
+                        <label class="block text-[10px] font-semibold uppercase text-slate-500 mb-0.5">Unit</label>
+                        <select id="med-dose-unit"
+                                class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg text-slate-900 font-medium focus:ring-1 focus:ring-[#0528E3] focus:border-[#0528E3] focus:outline-none bg-white">
+                            <option value="mg">mg</option>
+                            <option value="mcg">mcg</option>
+                            <option value="g">g</option>
+                            <option value="mL">mL</option>
+                            <option value="L">L</option>
+                            <option value="units">units</option>
+                            <option value="IU">IU</option>
+                            <option value="mmol">mmol</option>
+                            <option value="%">%</option>
+                            <option value="drops">drops</option>
+                            <option value="puffs">puffs</option>
+                            <option value="sprays">sprays</option>
+                            <option value="patch">patch</option>
+                            <option value="tablet">tablet</option>
+                            <option value="capsule">capsule</option>
+                            <option value="suppository">suppository</option>
+                        </select>
+                    </div>
+
+                    <!-- Formulation -->
+                    <div class="sm:col-span-4">
+                        <label class="block text-[10px] font-semibold uppercase text-slate-500 mb-0.5">Formulation</label>
+                        <select id="med-dose-formulation"
+                                class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg text-slate-900 font-medium focus:ring-1 focus:ring-[#0528E3] focus:border-[#0528E3] focus:outline-none bg-white">
+                            <option value="Tablet">Tablet</option>
+                            <option value="Capsule">Capsule</option>
+                            <option value="Oral solution">Oral solution</option>
+                            <option value="Syrup">Syrup</option>
+                            <option value="Injection">Injection</option>
+                            <option value="Sublingual tablet">Sublingual tablet</option>
+                            <option value="Sublingual solution">Sublingual solution</option>
+                            <option value="Suppository">Suppository</option>
+                            <option value="Transdermal patch">Transdermal patch</option>
+                            <option value="Cream">Cream</option>
+                            <option value="Ointment">Ointment</option>
+                            <option value="Drops">Drops</option>
+                            <option value="Inhaler">Inhaler</option>
+                            <option value="Nebulizer solution">Nebulizer solution</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Hidden Dosage input submitting clean combined string -->
+                <input type="hidden" id="id_dosage" name="dosage" value="{{ form.dosage.value|default:'' }}" required>
+
+                <!-- Dynamic Medication Equivalent Helper Badge -->
+                <div id="med-dosage-helper"
+                     class="hidden flex items-center gap-1.5 text-[11px] font-medium text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200/80">
+                    <i data-lucide="info" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
+                    <span id="med-dosage-helper-text"></span>
+                </div>
+            </div>
+
+            <!-- Route & Frequency Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- Route -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                        Route <span class="text-rose-600">*</span>
+                    </label>
+                    <select name="route" 
+                            id="id_route"
+                            class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg text-slate-900 focus:ring-1 focus:ring-[#0528E3] focus:border-[#0528E3] focus:outline-none bg-white font-medium">
+                        <option value="ORAL" {% if form.route.value == 'ORAL' or not form.route.value %}selected{% endif %}>Oral (PO)</option>
+                        <option value="SUBLINGUAL" {% if form.route.value == 'SUBLINGUAL' %}selected{% endif %}>Sublingual (SL)</option>
+                        <option value="SUBCUTANEOUS" {% if form.route.value == 'SUBCUTANEOUS' %}selected{% endif %}>Subcutaneous (SC)</option>
+                        <option value="INTRAVENOUS" {% if form.route.value == 'INTRAVENOUS' %}selected{% endif %}>Intravenous (IV)</option>
+                        <option value="TRANSDERMAL" {% if form.route.value == 'TRANSDERMAL' %}selected{% endif %}>Transdermal Patch</option>
+                        <option value="RECTAL" {% if form.route.value == 'RECTAL' %}selected{% endif %}>Rectal (PR)</option>
+                        <option value="TOPICAL" {% if form.route.value == 'TOPICAL' %}selected{% endif %}>Topical</option>
+                        <option value="INHALED" {% if form.route.value == 'INHALED' %}selected{% endif %}>Inhalation / Nebulized</option>
+                    </select>
+                </div>
+
+                <!-- Frequency -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                        Frequency <span class="text-rose-600">*</span>
+                    </label>
+                    <select id="med-frequency-choice"
+                            class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg text-slate-900 focus:ring-1 focus:ring-[#0528E3] focus:border-[#0528E3] focus:outline-none bg-white font-medium">
+                        <option value="Once daily (OD)">Once daily (OD) &mdash; 1 time per day</option>
+                        <option value="Twice daily (BD)">Twice daily (BD) &mdash; 2 times per day</option>
+                        <option value="Three times daily (TDS)">Three times daily (TDS) &mdash; 3 times per day</option>
+                        <option value="Four times daily (QDS)">Four times daily (QDS) &mdash; 4 times per day</option>
+                        <option value="Every 4 hours (q4h)" selected>Every 4 hours (q4h) &mdash; Every 4 hours</option>
+                        <option value="Every 6 hours (q6h)">Every 6 hours (q6h) &mdash; Every 6 hours</option>
+                        <option value="Every 8 hours (q8h)">Every 8 hours (q8h) &mdash; Every 8 hours</option>
+                        <option value="Every 12 hours (q12h)">Every 12 hours (q12h) &mdash; Every 12 hours</option>
+                        <option value="At bedtime (Nocte)">At bedtime (Nocte) &mdash; At night</option>
+                        <option value="As needed (PRN)">As needed (PRN) &mdash; When required</option>
+                        <option value="Stat">Stat &mdash; Give immediately</option>
+                        <option value="Once only">Once only &mdash; Single administration</option>
+                        <option value="Weekly">Weekly &mdash; Once per week</option>
+                        <option value="OTHER">Other / Custom &mdash; Allows clinician-defined frequency</option>
+                    </select>
+
+                    <!-- Custom Frequency Text Input (shown when Other is selected) -->
+                    <div id="med-custom-frequency-wrap" class="hidden mt-1.5">
+                        <input type="text" 
+                               id="med-custom-frequency-input"
+                               placeholder="Specify custom frequency instruction..." 
+                               class="w-full px-3 py-1.5 text-xs border border-amber-300 bg-amber-50/40 rounded-lg text-slate-900 focus:ring-1 focus:ring-[#0528E3] focus:outline-none font-medium">
+                    </div>
+
+                    <!-- Hidden Frequency input submitting clean value -->
+                    <input type="hidden" id="id_frequency" name="frequency" value="{{ form.frequency.value|default:'Every 4 hours (q4h)' }}" required>
+                </div>
+            </div>
+
+            <!-- Indication & Start Date (Compact Grid) -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Clinical Indication</label>
+                    <input type="text" 
+                           id="id_indication"
+                           name="indication" 
+                           value="{{ form.indication.value|default:'' }}"
+                           placeholder="e.g. Somatic cancer pain, dyspnea, nausea"
+                           class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg text-slate-900 focus:ring-1 focus:ring-[#0528E3] focus:border-[#0528E3] focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Start Date</label>
+                    <input type="date" 
+                           id="id_start_date"
+                           name="start_date" 
+                           value="{{ form.start_date.value|date:'Y-m-d'|default:'' }}"
+                           class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg text-slate-900 focus:ring-1 focus:ring-[#0528E3] focus:border-[#0528E3] focus:outline-none bg-white">
+                </div>
+            </div>
+
+            <!-- Caregiver Instructions -->
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                    Administration &amp; Caregiver Instructions
+                </label>
+                <textarea name="instructions_for_caregiver" 
+                          id="id_instructions_for_caregiver"
+                          rows="2" 
+                          placeholder="e.g. Take with water; give breakthrough dose if pain >= 5/10; do not crush..."
+                          class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg text-slate-900 focus:ring-1 focus:ring-[#0528E3] focus:border-[#0528E3] focus:outline-none">{{ form.instructions_for_caregiver.value|default:'' }}</textarea>
+            </div>
+
+            <!-- Actions Footer -->
+            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <a href="{% url 'patients:patient_detail' patient.pk %}" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900">
+                    Cancel
+                </a>
+                <button type="submit" id="med-submit-btn"
+                        class="px-5 py-2 text-xs font-semibold bg-[#0528E3] hover:bg-[#031B9E] text-white rounded-lg transition inline-flex items-center gap-1.5 cursor-pointer">
+                    <span id="med-submit-idle" class="inline-flex items-center gap-1.5">
+                        <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                        <span>Save Prescription</span>
+                    </span>
+                    <span id="med-submit-loading" class="hidden inline-flex items-center gap-1.5">
+                        <i data-lucide="loader" class="w-3.5 h-3.5 animate-spin"></i>
+                        <span>Saving...</span>
+                    </span>
+                </button>
+            </div>
+        </form>
+    </div>
+
+</div>
+
+<script nonce="{{ csp_nonce }}">
+(function() {
+    const catalog = [
+        { name: "Morphine Oral Solution 10 mg/5 mL", desc: "Concentrated Oral Morphine", cat: "Opioid", route: "ORAL", amount: 5, unit: "mL", formulation: "Oral solution", freq: "Every 4 hours (q4h)", ind: "Moderate to severe cancer pain", mgPerMl: 2.0, baseDrug: "morphine" },
+        { name: "Oral Morphine Solution 5 mg/5 mL", desc: "Oral Morphine Solution (1 mg/mL)", cat: "Opioid", route: "ORAL", amount: 5, unit: "mL", formulation: "Oral solution", freq: "Every 4 hours (q4h)", ind: "Moderate cancer pain & dyspnea", mgPerMl: 1.0, baseDrug: "morphine" },
+        { name: "Morphine 10 mg Capsules (MST)", desc: "Extended-Release Opioid (12-hourly)", cat: "Opioid", route: "ORAL", amount: 10, unit: "mg", formulation: "Capsule", freq: "Every 12 hours (q12h)", ind: "Continuous baseline cancer pain", staticHelper: "10 mg continuous release morphine every 12h" },
+        { name: "Morphine 30 mg Capsules (MST)", desc: "Extended-Release Opioid (12-hourly)", cat: "Opioid", route: "ORAL", amount: 30, unit: "mg", formulation: "Capsule", freq: "Every 12 hours (q12h)", ind: "Continuous baseline cancer pain", staticHelper: "30 mg continuous release morphine every 12h" },
+        { name: "Morphine 60 mg Capsules (MST)", desc: "Extended-Release Opioid (12-hourly)", cat: "Opioid", route: "ORAL", amount: 60, unit: "mg", formulation: "Capsule", freq: "Every 12 hours (q12h)", ind: "Severe continuous baseline cancer pain", staticHelper: "60 mg continuous release morphine every 12h" },
+        { name: "Fentanyl 25 mcg/hr Transdermal Patch", desc: "Transdermal Opioid Patch", cat: "Opioid", route: "TRANSDERMAL", amount: 25, unit: "mcg", formulation: "Transdermal patch", freq: "Weekly", ind: "Stable chronic pain with swallowing difficulty", staticHelper: "Patch changed every 72 hours (3 days)" },
+        { name: "Tramadol 50 mg Capsules", desc: "Step 2 Weak Opioid", cat: "Opioid", route: "ORAL", amount: 50, unit: "mg", formulation: "Capsule", freq: "Every 6 hours (q6h)", ind: "Moderate somatic pain" },
+        { name: "Paracetamol (Napa) 500 mg", desc: "Analgesic & Antipyretic", cat: "Analgesic", route: "ORAL", amount: 500, unit: "mg", formulation: "Tablet", freq: "Every 6 hours (q6h)", ind: "Mild pain and fever", staticHelper: "500 mg active paracetamol (Max 4,000 mg in 24h)" },
+        { name: "Diclofenac Sodium 50 mg", desc: "NSAID", cat: "NSAID", route: "ORAL", amount: 50, unit: "mg", formulation: "Tablet", freq: "Twice daily (BD)", ind: "Bone pain & inflammatory swelling", staticHelper: "Take with food to protect gastric mucosa" },
+        { name: "Ibuprofen 400 mg Tablets", desc: "NSAID", cat: "NSAID", route: "ORAL", amount: 400, unit: "mg", formulation: "Tablet", freq: "Three times daily (TDS)", ind: "Musculoskeletal inflammatory pain" },
+        { name: "Etoricoxib (Tory) 90 mg", desc: "COX-2 Selective NSAID", cat: "NSAID", route: "ORAL", amount: 90, unit: "mg", formulation: "Tablet", freq: "Once daily (OD)", ind: "Localized metastatic bone pain" },
+        { name: "Clonazepam (Rivotril) 0.5 mg", desc: "Anxiolytic & Anticonvulsant", cat: "Anxiolytic", route: "ORAL", amount: 0.5, unit: "mg", formulation: "Tablet", freq: "At bedtime (Nocte)", ind: "Anxiety, muscle spasm & nocturnal restlessness" },
+        { name: "Haloperidol 0.5 mg Tablets", desc: "Antiemetic & Delirium Management", cat: "Antiemetic", route: "ORAL", amount: 0.5, unit: "mg", formulation: "Tablet", freq: "At bedtime (Nocte)", ind: "Opioid-induced nausea / restlessness" },
+        { name: "Metoclopramide 10 mg Tablets", desc: "Prokinetic Antiemetic", cat: "Antiemetic", route: "ORAL", amount: 10, unit: "mg", formulation: "Tablet", freq: "Three times daily (TDS)", ind: "Nausea & gastroparesis", staticHelper: "Take 30 minutes before meals" },
+        { name: "Ondansetron 4 mg Tablets", desc: "5-HT3 Antiemetic", cat: "Antiemetic", route: "ORAL", amount: 4, unit: "mg", formulation: "Tablet", freq: "Every 8 hours (q8h)", ind: "Chemotherapy & visceral nausea" },
+        { name: "Dexamethasone 4 mg Tablets", desc: "Corticosteroid", cat: "Steroid", route: "ORAL", amount: 4, unit: "mg", formulation: "Tablet", freq: "Once daily (OD)", ind: "Raised ICP, nerve compression, appetite stimulation", staticHelper: "Administer in the morning to prevent insomnia" },
+        { name: "Prednisolone 5 mg Tablets", desc: "Corticosteroid", cat: "Steroid", route: "ORAL", amount: 5, unit: "mg", formulation: "Tablet", freq: "Once daily (OD)", ind: "Anti-inflammatory & fatigue support" },
+        { name: "Omeprazole (Seclo) 20 mg", desc: "Proton Pump Inhibitor", cat: "Gastro", route: "ORAL", amount: 20, unit: "mg", formulation: "Capsule", freq: "Once daily (OD)", ind: "Gastric acid suppression & gastroprotection", staticHelper: "Take 30 minutes before breakfast" },
+        { name: "Senna 7.5 mg Tablets", desc: "Stimulant Laxative", cat: "Laxative", route: "ORAL", amount: 15, unit: "mg", formulation: "Tablet", freq: "At bedtime (Nocte)", ind: "Opioid-induced constipation prophylaxis", staticHelper: "2 tablets (15 mg) at bedtime" },
+        { name: "Lactulose 10 g/15 mL Oral Solution", desc: "Osmotic Laxative", cat: "Laxative", route: "ORAL", amount: 15, unit: "mL", formulation: "Oral solution", freq: "Twice daily (BD)", ind: "Constipation & bowel regulation" },
+        { name: "Amoxicillin 500 mg Capsules", desc: "Broad-Spectrum Antibiotic", cat: "Antibiotic", route: "ORAL", amount: 500, unit: "mg", formulation: "Capsule", freq: "Every 8 hours (q8h)", ind: "Bacterial infection" },
+        { name: "Amoxicillin / Clavulanate (Moxaclav) 625 mg", desc: "Broad-Spectrum Antibiotic", cat: "Antibiotic", route: "ORAL", amount: 625, unit: "mg", formulation: "Tablet", freq: "Twice daily (BD)", ind: "Respiratory or tissue infection" },
+        { name: "Metronidazole (Amodis) 400 mg", desc: "Antibacterial & Antiprotozoal", cat: "Antibiotic", route: "ORAL", amount: 400, unit: "mg", formulation: "Tablet", freq: "Every 8 hours (q8h)", ind: "Anaerobic infection & malodorous fungating wounds" },
+        { name: "Fluconazole 200 mg", desc: "Systemic Antifungal", cat: "Antifungal", route: "ORAL", amount: 200, unit: "mg", formulation: "Capsule", freq: "Once daily (OD)", ind: "Esophageal & systemic candidiasis" },
+        { name: "Nystatin 100,000 IU/mL Oral Suspension", desc: "Topical Antifungal Suspension", cat: "Antifungal", route: "ORAL", amount: 1, unit: "mL", formulation: "Oral solution", freq: "Four times daily (QDS)", ind: "Oral thrush", staticHelper: "Swish around mouth for 1 minute before swallowing" },
+        { name: "Triamcinolone in Orabase (Kenalog)", desc: "Oral Mucosal Anti-inflammatory", cat: "Topical", route: "TOPICAL", amount: 1, unit: "application", formulation: "Ointment", freq: "Three times daily (TDS)", ind: "Oral mucosal ulceration & aphthous lesions" }
+    ];
+
+    const form = document.getElementById('med-form');
+    const wrapper = document.getElementById('med-dropdown-wrapper');
+    const medInput = document.getElementById('id_medication_name');
+    const toggleBtn = document.getElementById('med-dropdown-toggle');
+    const dropdownPanel = document.getElementById('med-dropdown-panel');
+    const dropdownList = document.getElementById('med-dropdown-list');
+    const dropdownEmpty = document.getElementById('med-dropdown-empty');
+    const doseAmountEl = document.getElementById('med-dose-amount');
+    const doseUnitEl = document.getElementById('med-dose-unit');
+    const doseFormEl = document.getElementById('med-dose-formulation');
+    const hiddenDosageEl = document.getElementById('id_dosage');
+    const helperWrap = document.getElementById('med-dosage-helper');
+    const helperText = document.getElementById('med-dosage-helper-text');
+    const routeEl = document.getElementById('id_route');
+    const freqChoiceEl = document.getElementById('med-frequency-choice');
+    const customFreqWrap = document.getElementById('med-custom-frequency-wrap');
+    const customFreqInput = document.getElementById('med-custom-frequency-input');
+    const hiddenFreqEl = document.getElementById('id_frequency');
+    const indicationEl = document.getElementById('id_indication');
+    const startDateEl = document.getElementById('id_start_date');
+    const submitBtn = document.getElementById('med-submit-btn');
+    const submitIdle = document.getElementById('med-submit-idle');
+    const submitLoading = document.getElementById('med-submit-loading');
+
+    let activeDrug = null;
+    let isSubmitting = false;
+
+    function calculateHelper() {
+        const amt = parseFloat(doseAmountEl ? doseAmountEl.value : '0') || 0;
+        const unit = doseUnitEl ? doseUnitEl.value : '';
+        const medName = medInput ? medInput.value : '';
+        let msg = '';
+
+        if (activeDrug) {
+            if (activeDrug.mgPerMl && (unit === 'mL' || unit === 'ml')) {
+                const totalMg = amt * activeDrug.mgPerMl;
+                const formatted = totalMg % 1 === 0 ? totalMg : totalMg.toFixed(1);
+                msg = 'Equivalent to ' + formatted + ' mg ' + (activeDrug.baseDrug || 'active ingredient');
+            } else if (activeDrug.staticHelper) {
+                msg = activeDrug.staticHelper;
+            }
+        }
+
+        if (!msg && medName) {
+            const concMatch = medName.match(/(\d+(?:\.\d+)?)\s*mg\s*\/\s*(\d+(?:\.\d+)?)\s*m[Ll]/i);
+            if (concMatch && (unit === 'mL' || unit === 'ml')) {
+                const mg = parseFloat(concMatch[1]);
+                const ml = parseFloat(concMatch[2]);
+                if (ml > 0) {
+                    const totalMg = amt * (mg / ml);
+                    const formatted = totalMg % 1 === 0 ? totalMg : totalMg.toFixed(1);
+                    msg = 'Equivalent to ' + formatted + ' mg active ingredient';
+                }
+            }
+        }
+
+        if (helperWrap && helperText) {
+            helperText.textContent = msg;
+            helperWrap.classList.toggle('hidden', !msg);
+        }
+    }
+
+    function updateDosageString() {
+        const amt = doseAmountEl ? doseAmountEl.value : '';
+        const unit = doseUnitEl ? doseUnitEl.value : '';
+        const formVal = doseFormEl ? doseFormEl.value : '';
+        if (hiddenDosageEl) {
+            hiddenDosageEl.value = amt !== '' ? (amt + ' ' + unit + ' (' + formVal + ')').trim() : '';
+        }
+        calculateHelper();
+    }
+
+    function syncFrequency() {
+        if (!freqChoiceEl || !hiddenFreqEl) return;
+        const choice = freqChoiceEl.value;
+        const isOther = choice === 'OTHER';
+        if (customFreqWrap) customFreqWrap.classList.toggle('hidden', !isOther);
+        if (isOther) {
+            hiddenFreqEl.value = (customFreqInput && customFreqInput.value.trim()) ? customFreqInput.value.trim() : 'Custom frequency';
+        } else {
+            hiddenFreqEl.value = choice;
+        }
+    }
+
+    function selectDrug(item) {
+        activeDrug = item;
+        if (medInput) medInput.value = item.name;
+        if (doseAmountEl && item.amount !== undefined) doseAmountEl.value = item.amount;
+        if (doseUnitEl && item.unit) doseUnitEl.value = item.unit;
+        if (doseFormEl && item.formulation) doseFormEl.value = item.formulation;
+        if (routeEl && item.route) routeEl.value = item.route;
+        if (freqChoiceEl && item.freq) {
+            freqChoiceEl.value = item.freq;
+            syncFrequency();
+        }
+        if (indicationEl && item.ind && !indicationEl.value.trim()) indicationEl.value = item.ind;
+        updateDosageString();
+        if (dropdownPanel) dropdownPanel.classList.add('hidden');
+    }
+
+    function renderCatalog() {
+        if (!dropdownList) return;
+        const q = (medInput ? medInput.value : '').toLowerCase().trim();
+        const filtered = !q ? catalog.slice(0, 10) : catalog.filter(function(d) {
+            return d.name.toLowerCase().includes(q) || d.desc.toLowerCase().includes(q) || d.cat.toLowerCase().includes(q);
+        });
+        dropdownList.textContent = '';
+        if (dropdownEmpty) dropdownEmpty.classList.toggle('hidden', filtered.length > 0);
+        filtered.forEach(function(item) {
+            const row = document.createElement('div');
+            row.className = 'px-3 py-2 hover:bg-blue-50/60 cursor-pointer flex items-center justify-between transition-colors';
+            const left = document.createElement('div');
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'font-bold text-slate-900';
+            nameSpan.textContent = item.name;
+            const descSpan = document.createElement('span');
+            descSpan.className = 'text-[11px] text-slate-500 ml-1.5';
+            descSpan.textContent = '(' + item.desc + ')';
+            left.appendChild(nameSpan);
+            left.appendChild(descSpan);
+
+            const catSpan = document.createElement('span');
+            catSpan.className = 'text-[10px] px-1.5 py-0.5 rounded font-semibold bg-slate-100 text-slate-700';
+            catSpan.textContent = item.cat;
+
+            row.appendChild(left);
+            row.appendChild(catSpan);
+            row.addEventListener('click', function() { selectDrug(item); });
+            dropdownList.appendChild(row);
+        });
+    }
+
+    // Hydrate initial values on load
+    if (startDateEl && !startDateEl.value) {
+        startDateEl.value = new Date().toISOString().split('T')[0];
+    }
+    if (hiddenDosageEl && hiddenDosageEl.value) {
+        const match = hiddenDosageEl.value.match(/^([\d.]+)\s*(\w+)?(?:\s*\(([^)]+)\))?/);
+        if (match) {
+            if (match[1] && doseAmountEl) doseAmountEl.value = parseFloat(match[1]);
+            if (match[2] && doseUnitEl) doseUnitEl.value = match[2];
+            if (match[3] && doseFormEl) doseFormEl.value = match[3];
+        }
+        calculateHelper();
+    } else {
+        updateDosageString();
+    }
+
+    const standardFrequencies = [
+        "Once daily (OD)", "Twice daily (BD)", "Three times daily (TDS)", "Four times daily (QDS)",
+        "Every 4 hours (q4h)", "Every 6 hours (q6h)", "Every 8 hours (q8h)", "Every 12 hours (q12h)",
+        "At bedtime (Nocte)", "As needed (PRN)", "Stat", "Once only", "Weekly"
+    ];
+    if (hiddenFreqEl && hiddenFreqEl.value && freqChoiceEl) {
+        const initFreq = hiddenFreqEl.value;
+        const found = standardFrequencies.find(function(f) {
+            return f.toLowerCase() === initFreq.toLowerCase() || initFreq.toLowerCase().startsWith(f.toLowerCase().slice(0, 6));
+        });
+        if (found) {
+            freqChoiceEl.value = found;
+            hiddenFreqEl.value = found;
+        } else {
+            freqChoiceEl.value = 'OTHER';
+            if (customFreqInput) customFreqInput.value = initFreq;
+        }
+    }
+    syncFrequency();
+
+    if (medInput) {
+        medInput.addEventListener('focus', function() {
+            renderCatalog();
+            if (dropdownPanel) dropdownPanel.classList.remove('hidden');
+        });
+        medInput.addEventListener('input', function() {
+            renderCatalog();
+            if (dropdownPanel) dropdownPanel.classList.remove('hidden');
+            calculateHelper();
+        });
+        medInput.addEventListener('keydown', function(evt) {
+            if (evt.key === 'Escape' && dropdownPanel) dropdownPanel.classList.add('hidden');
+        });
+    }
+    if (toggleBtn && dropdownPanel) {
+        toggleBtn.addEventListener('click', function() {
+            if (dropdownPanel.classList.contains('hidden')) {
+                renderCatalog();
+                dropdownPanel.classList.remove('hidden');
+            } else {
+                dropdownPanel.classList.add('hidden');
+            }
+        });
+    }
+    document.addEventListener('click', function(evt) {
+        if (wrapper && dropdownPanel && evt.target instanceof Node && !wrapper.contains(evt.target)) {
+            dropdownPanel.classList.add('hidden');
+        }
+    });
+
+    if (doseAmountEl) doseAmountEl.addEventListener('input', updateDosageString);
+    if (doseUnitEl) doseUnitEl.addEventListener('change', updateDosageString);
+    if (doseFormEl) doseFormEl.addEventListener('change', updateDosageString);
+    if (freqChoiceEl) freqChoiceEl.addEventListener('change', syncFrequency);
+    if (customFreqInput) customFreqInput.addEventListener('input', syncFrequency);
+
+    if (form) {
+        form.addEventListener('submit', function(evt) {
+            if (isSubmitting) {
+                evt.preventDefault();
+                return;
+            }
+            updateDosageString();
+            syncFrequency();
+            isSubmitting = true;
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-70', 'cursor-not-allowed');
+                submitBtn.classList.remove('cursor-pointer');
+            }
+            if (submitIdle) submitIdle.classList.add('hidden');
+            if (submitLoading) submitLoading.classList.remove('hidden');
+        });
+    }
+})();
+</script>
+{% endblock %}

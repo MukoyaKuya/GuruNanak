@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Duty Roster & Shift Attendance — Guru Nanak HMS{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2.5">
+                <i data-lucide="calendar-clock" class="w-6 h-6 text-[#0528E3]"></i>
+                <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Hospital Duty Roster</h1>
+            </div>
+            <p class="text-sm text-slate-500 mt-1">
+                Scheduled clinical & operational shifts with automatic leave-conflict protection and live clock-in attendance.
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{% url 'staff:dashboard' %}" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition">Workforce Hub</a>
+            <a href="{% url 'staff:leave_list' %}" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition">Leave & Approvals</a>
+            <a href="{% url 'staff:credential_list' %}" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition">Licenses & HR</a>
+        </div>
+    </div>
+
+    <!-- Manager Quick Assign Shift Card -->
+    {% if is_manager or is_administrator %}
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+        <div class="flex items-center gap-2 mb-4">
+            <i data-lucide="plus-circle" class="w-4 h-4 text-[#0528E3]"></i>
+            <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">Assign Staff Shift</h2>
+        </div>
+        <form method="post" action="{% url 'staff:assign_shift' %}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+            {% csrf_token %}
+            <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Staff Member</label>
+                {{ assign_form.staff_profile }}
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Shift Template</label>
+                {{ assign_form.shift_template }}
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Shift Date</label>
+                {{ assign_form.shift_date }}
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Department / Ward</label>
+                {{ assign_form.department }}
+            </div>
+            <div>
+                <button type="submit" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-[#0528E3] text-white hover:bg-[#0420B8] shadow-xs transition cursor-pointer">
+                    <i data-lucide="calendar-plus" class="w-4 h-4"></i> Assign Shift
+                </button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+
+    <!-- Scope Tabs + Filter Bar -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-4">
+        <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3">
+            <a href="?scope=today" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition {% if scope == 'today' %}bg-[#0528E3] text-white{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">Today</a>
+            <a href="?scope=week" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition {% if scope == 'week' %}bg-[#0528E3] text-white{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">Next 7 Days</a>
+            <a href="?scope=upcoming" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition {% if scope == 'upcoming' %}bg-[#0528E3] text-white{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">All Upcoming</a>
+            <a href="?scope=mine" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition {% if scope == 'mine' %}bg-[#0528E3] text-white{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">My Shifts</a>
+            <a href="?scope=all" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition {% if scope == 'all' %}bg-[#0528E3] text-white{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">Full History</a>
+        </div>
+
+        <form method="get" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <input type="hidden" name="scope" value="{{ scope }}">
+            <select name="department" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800">
+                <option value="">All Departments</option>
+                {% for dept in departments %}
+                <option value="{{ dept }}" {% if selected_department == dept %}selected{% endif %}>{{ dept }}</option>
+                {% endfor %}
+            </select>
+            <select name="staff" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800">
+                <option value="">All Staff Members</option>
+                {% for member in staff_list %}
+                <option value="{{ member.id }}" {% if selected_staff == member.id|stringformat:"s" %}selected{% endif %}>{{ member.user.display_name }} ({{ member.get_role_display }})</option>
+                {% endfor %}
+            </select>
+            <select name="status" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800">
+                <option value="">All Statuses</option>
+                {% for val, label in status_choices %}
+                <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition cursor-pointer">Apply Filters</button>
+        </form>
+    </div>
+
+    <!-- Roster Table -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+                <thead class="bg-slate-50">
+                    <tr>
+                        <th class="px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-slate-500">Date</th>
+                        <th class="px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-slate-500">Staff Member</th>
+                        <th class="px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-slate-500">Shift & Hours</th>
+                        <th class="px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-slate-500">Department</th>
+                        <th class="px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-slate-500">Attendance</th>
+                        <th class="px-5 py-3.5 text-right text-xs font-bold uppercase tracking-wider text-slate-500">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for shift in shifts %}
+                    <tr class="hover:bg-slate-50/70 transition">
+                        <td class="px-5 py-3.5 whitespace-nowrap">
+                            <span class="font-bold text-slate-900">{{ shift.shift_date|date:"D, d M Y" }}</span>
+                        </td>
+                        <td class="px-5 py-3.5">
+                            <p class="font-bold text-slate-900">{{ shift.staff_profile.user.display_name }}</p>
+                            <p class="text-xs text-slate-500">{{ shift.staff_profile.get_role_display }}</p>
+                        </td>
+                        <td class="px-5 py-3.5 whitespace-nowrap">
+                            <span class="font-bold text-slate-800">{{ shift.shift_template.name }}</span>
+                            <span class="block text-xs font-mono text-slate-500">{{ shift.shift_template.start_time|time:"H:i" }}–{{ shift.shift_template.end_time|time:"H:i" }} ({{ shift.shift_template.duration_hours }}h)</span>
+                        </td>
+                        <td class="px-5 py-3.5 text-slate-700">{{ shift.department }}</td>
+                        <td class="px-5 py-3.5 whitespace-nowrap">
+                            {% if shift.status == 'CHECKED_IN' %}
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">On Duty</span>
+                            {% if shift.clock_in_at %}<span class="block text-[11px] text-slate-500 mt-1">In: {{ shift.clock_in_at|time:"H:i" }}</span>{% endif %}
+                            {% elif shift.status == 'COMPLETED' %}
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">Completed</span>
+                            {% if shift.clock_in_at and shift.clock_out_at %}<span class="block text-[11px] text-slate-500 mt-1">{{ shift.clock_in_at|time:"H:i" }}–{{ shift.clock_out_at|time:"H:i" }}</span>{% endif %}
+                            {% elif shift.status == 'ABSENT' %}
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">Absent</span>
+                            {% else %}
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#0528E3] border border-blue-200">Scheduled</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                            {% if shift.staff_profile.user_id == request.user.id or is_manager or is_administrator %}
+                                {% if shift.status == 'SCHEDULED' %}
+                                <form method="post" action="{% url 'staff:shift_clock' shift.id %}" class="inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="in">
+                                    <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer">Clock In</button>
+                                </form>
+                                {% elif shift.status == 'CHECKED_IN' %}
+                                <form method="post" action="{% url 'staff:shift_clock' shift.id %}" class="inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="out">
+                                    <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 transition cursor-pointer">Clock Out</button>
+                                </form>
+                                {% else %}
+                                <span class="text-xs text-slate-400">—</span>
+                                {% endif %}
+                            {% else %}
+                                <span class="text-xs text-slate-400">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="px-5 py-12 text-center text-sm text-slate-500">
+                            No shifts match the selected filters.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include "components/pagination.html" %}
+    </div>
+</div>
+{% endblock %}

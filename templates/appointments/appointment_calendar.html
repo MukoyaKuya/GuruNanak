@@ -1,0 +1,738 @@
+{% extends 'base.html' %}
+
+{% block title %}Visits & Scheduling Ledger - Guru Nanak Hospital HMS{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+    
+    <!-- Top Action & Clinical Summary Header -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            
+            <!-- Left: Title & Operational Context -->
+            <div class="space-y-1">
+                <div class="flex items-center space-x-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-blue-50 text-[#0528E3] flex items-center justify-center font-bold">
+                        <i data-lucide="calendar" class="w-4.5 h-4.5 text-[#0528E3]"></i>
+                    </div>
+                    <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Visits & Appointments</h1>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-[#0528E3] border border-blue-200">
+                        {{ today|date:"l, d F Y" }}
+                    </span>
+                </div>
+                <p class="text-xs text-slate-500 font-medium">
+                    Multidisciplinary hospital scheduling across outpatient clinics, specialist consultations, home nursing, and follow-ups.
+                </p>
+            </div>
+
+            <!-- Right: Action Buttons -->
+            <div class="flex items-center gap-2.5 flex-wrap">
+                <a href="{% url 'appointments:home_routes' %}" 
+                   class="inline-flex items-center px-3.5 py-2 text-xs font-bold text-[#0528E3] bg-blue-50/80 hover:bg-blue-100 rounded-xl border border-blue-200 shadow-2xs transition space-x-1.5">
+                    <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                    <span>Route Logistics</span>
+                </a>
+
+                <a href="{% url 'patients:patient_list' %}" 
+                   class="inline-flex items-center px-3.5 py-2 text-xs font-bold text-slate-700 bg-white hover:bg-slate-50 rounded-xl border border-slate-200 shadow-2xs transition space-x-1.5">
+                    <i data-lucide="users" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span>Patient Directory</span>
+                </a>
+
+                <button type="button" data-open-modal="#schedule-appt-modal"
+                        class="inline-flex items-center px-4 py-2 bg-[#0528E3] hover:bg-[#031B9E] text-white text-xs font-bold rounded-xl shadow-xs transition space-x-1.5 cursor-pointer">
+                    <i data-lucide="calendar-plus" class="w-3.5 h-3.5 text-blue-200"></i>
+                    <span>Book Appointment</span>
+                </button>
+            </div>
+
+        </div>
+
+        <!-- Metric KPI Cards Bar -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-slate-100">
+            
+            <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">Today's Visits</span>
+                    <span class="text-xl font-black text-slate-900 font-mono">{{ daily_appointments|length }}</span>
+                </div>
+                <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                    <i data-lucide="clock" class="w-4 h-4"></i>
+                </div>
+            </div>
+
+            <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">Upcoming (Next 7d)</span>
+                    <span class="text-xl font-black text-slate-900 font-mono">{{ weekly_appointments|length }}</span>
+                </div>
+                <div class="w-8 h-8 rounded-lg bg-blue-100 text-[#0528E3] flex items-center justify-center font-bold">
+                    <i data-lucide="calendar-days" class="w-4 h-4"></i>
+                </div>
+            </div>
+
+            <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">Master Register</span>
+                    <span class="text-xl font-black text-slate-900 font-mono">{{ all_appointments|length }}</span>
+                </div>
+                <div class="w-8 h-8 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center font-bold">
+                    <i data-lucide="database" class="w-4 h-4"></i>
+                </div>
+            </div>
+
+            <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 block">Deletion Requests</span>
+                    <span class="text-xl font-black text-amber-900 font-mono">{{ pending_deletion_appt_ids|length }}</span>
+                </div>
+                <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center font-bold">
+                    <i data-lucide="shield-alert" class="w-4 h-4"></i>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Main Schedule Workspace Container -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        
+        <!-- Tab Navigation Bar -->
+        <div class="border-b border-slate-200 bg-slate-50/70 px-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div class="flex space-x-6 sm:space-x-8 text-xs font-bold">
+                <button type="button" data-cal-tab="upcoming"
+                        class="py-3.5 border-b-2 border-[#0528E3] text-[#0528E3] transition flex items-center space-x-2 cursor-pointer">
+                    <i data-lucide="calendar-days" class="w-4 h-4"></i>
+                    <span>Upcoming Schedule</span>
+                    <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 font-bold">
+                        {{ upcoming_appointments|length }}
+                    </span>
+                </button>
+
+                <button type="button" data-cal-tab="daily"
+                        class="py-3.5 border-b-2 border-transparent text-slate-500 hover:text-slate-900 transition flex items-center space-x-2 cursor-pointer">
+                    <i data-lucide="clock" class="w-4 h-4"></i>
+                    <span>Today's Timeline</span>
+                    <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 font-bold">
+                        {{ daily_appointments|length }}
+                    </span>
+                </button>
+
+                <button type="button" data-cal-tab="all"
+                        class="py-3.5 border-b-2 border-transparent text-slate-500 hover:text-slate-900 transition flex items-center space-x-2 cursor-pointer">
+                    <i data-lucide="database" class="w-4 h-4"></i>
+                    <span>Master Register</span>
+                    <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 font-bold">
+                        {{ all_appointments|length }}
+                    </span>
+                </button>
+            </div>
+
+            <!-- Operations Deletion Link for Managers -->
+            {% if request.user.is_manager or request.user.is_administrator %}
+            <a href="{% url 'operations:deletion_requests' %}?tab=appointments" class="text-xs font-bold text-rose-700 hover:underline flex items-center gap-1 py-2 sm:py-0">
+                <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+                <span>Operations Deletion Queue ({{ pending_deletion_appt_ids|length }})</span>
+            </a>
+            {% endif %}
+        </div>
+
+        <!-- Quick Filter Toolbar -->
+        <div class="px-4 sm:px-6 py-3.5 bg-white border-b border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+            <div class="sm:col-span-6 relative">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                </div>
+                <input type="text" 
+                       id="cal-filter-search"
+                       placeholder="{% if clinical_access %}Filter by patient name, Hospital No, diagnosis, clinician, or reason...{% else %}Filter by patient name, Hospital No, clinician, or location...{% endif %}" 
+                       class="w-full pl-10 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-medium placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none transition">
+            </div>
+
+            <div class="sm:col-span-3">
+                <select id="cal-filter-type" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-700 font-semibold focus:bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none transition cursor-pointer">
+                    <option value="">All Visit Modalities</option>
+                    {% for code, label in type_choices %}
+                    <option value="{{ label }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="sm:col-span-3">
+                <select id="cal-filter-status" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-700 font-semibold focus:bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none transition cursor-pointer">
+                    <option value="">All Care Statuses</option>
+                    {% for code, label in status_choices %}
+                    <option value="{{ label }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- TAB 1: GROUPED CHRONOLOGICAL UPCOMING SCHEDULE                 -->
+        <!-- ============================================================== -->
+        <div data-cal-panel="upcoming">
+            <div class="divide-y divide-slate-200">
+                {% for group in grouped_upcoming %}
+                <div class="p-4 sm:p-6 space-y-3.5">
+                    
+                    <!-- Date Group Header -->
+                    <div class="flex items-center justify-between pb-2.5 border-b border-slate-200">
+                        <div class="flex items-center space-x-2">
+                            <span class="w-2.5 h-2.5 rounded-full 
+                                {% if group.is_today %}bg-emerald-500 ring-4 ring-emerald-100
+                                {% elif group.is_tomorrow %}bg-[#0528E3] ring-4 ring-blue-100
+                                {% else %}bg-slate-400{% endif %}">
+                            </span>
+                            <h3 class="text-xs sm:text-sm font-black text-slate-900 tracking-tight">
+                                {% if group.is_today %}
+                                    <span class="text-emerald-700 uppercase font-black mr-1">Today</span> &mdash; {{ group.date|date:"l, d F Y" }}
+                                {% elif group.is_tomorrow %}
+                                    <span class="text-[#0528E3] uppercase font-black mr-1">Tomorrow</span> &mdash; {{ group.date|date:"l, d F Y" }}
+                                {% else %}
+                                    {{ group.date|date:"l, d F Y" }}
+                                {% endif %}
+                            </h3>
+                        </div>
+                        <span class="text-xs text-slate-500 font-mono font-medium">
+                            {{ group.appointments|length }} {% if group.appointments|length == 1 %}visit{% else %}visits{% endif %}
+                        </span>
+                    </div>
+
+                    <!-- Appointments Card-Style Grid/List -->
+                    <div class="grid grid-cols-1 gap-3">
+                        {% for appt in group.appointments %}
+                        <div data-appt-item="true"
+                             data-search-text="{{ appt.patient.full_name }} {{ appt.patient.hospice_number }} {% if clinical_access %}{{ appt.reason }} {{ appt.patient.primary_diagnosis }} {% endif %}{{ appt.location }} {{ appt.staff_member.user.display_name }}"
+                             data-appt-type="{{ appt.get_appointment_type_display }}"
+                             data-appt-status="{{ appt.get_status_display }}"
+                             class="p-4 rounded-xl border transition duration-150 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 {% if appt.status == 'COMPLETED' %}bg-slate-50/60 border-slate-200{% else %}bg-white border-slate-200/90 shadow-2xs hover:border-slate-300{% endif %}">
+                            
+                            <!-- Left Block: Time + Modality + Patient & Clinical Details -->
+                            <div class="flex items-start space-x-3.5 min-w-0 flex-1">
+                                <!-- Time Badge -->
+                                <div class="w-20 flex-shrink-0 text-center p-2 rounded-xl border {% if appt.status == 'COMPLETED' %}bg-slate-100 border-slate-200 text-slate-600{% else %}bg-blue-50/80 border-blue-200 text-[#0528E3]{% endif %}">
+                                    <span class="text-sm font-black font-mono block tracking-tight">
+                                        {{ appt.scheduled_time|time:"H:i" }}
+                                    </span>
+                                    <span class="text-[10px] font-mono font-bold block opacity-75">
+                                        {{ appt.duration_minutes }}m
+                                    </span>
+                                </div>
+
+                                <!-- Patient & Clinical Description -->
+                                <div class="min-w-0 flex-1 space-y-1.5">
+                                    
+                                    <!-- Row 1: Name, Hospice No, Modality Pill, Diagnosis -->
+                                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                        <a href="{% url 'patients:patient_detail' appt.patient.pk %}" 
+                                           class="text-xs sm:text-sm font-black text-slate-900 hover:text-[#0528E3] hover:underline">
+                                            {{ appt.patient.full_name }}
+                                        </a>
+                                        <span class="font-mono text-[10.5px] font-bold text-[#0528E3] bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+                                            {{ appt.patient.hospice_number }}
+                                        </span>
+
+                                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider
+                                            {% if appt.appointment_type == 'HOME_VISIT' %}bg-teal-50 text-teal-800 border border-teal-200
+                                            {% elif appt.appointment_type == 'DAY_CARE' %}bg-purple-50 text-purple-800 border border-purple-200
+                                            {% else %}bg-blue-50 text-[#0528E3] border border-blue-200{% endif %}">
+                                            {{ appt.get_appointment_type_display }}
+                                        </span>
+
+                                        {% if clinical_access and appt.patient.primary_diagnosis %}
+                                        <span class="text-[11px] text-slate-500 font-medium truncate max-w-xs block">
+                                            &bull; {{ appt.patient.primary_diagnosis }}
+                                        </span>
+                                        {% endif %}
+                                    </div>
+
+                                    <!-- Row 2: Clinical Focus & Reason Block -->
+                                    {% if clinical_access and appt.reason %}
+                                    <div class="p-2 bg-slate-50/90 rounded-lg border border-slate-100 text-xs text-slate-700 leading-relaxed font-normal">
+                                        <span class="text-slate-400 font-bold text-[10.5px] uppercase tracking-wider block">Clinical Focus</span>
+                                        {{ appt.reason }}
+                                    </div>
+                                    {% endif %}
+
+                                    <!-- Row 3: Location & Clinician -->
+                                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 pt-0.5">
+                                        <span class="flex items-center">
+                                            <i data-lucide="map-pin" class="w-3.5 h-3.5 mr-1 text-slate-400"></i>
+                                            <span>Location: <strong class="text-slate-700 font-semibold">{{ appt.location }}</strong></span>
+                                        </span>
+                                        <span class="text-slate-300">&bull;</span>
+                                        <span class="flex items-center">
+                                            <i data-lucide="user" class="w-3.5 h-3.5 mr-1 text-slate-400"></i>
+                                            <span>Clinician: <strong class="text-slate-700 font-semibold">{{ appt.staff_member.user.display_name }}</strong></span>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Right Block: Status Indicator & Actions -->
+                            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between lg:justify-end gap-2.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                                
+                                <!-- Status Badge -->
+                                <div>
+                                    {% if appt.pk in pending_deletion_appt_ids %}
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300 gap-1 shadow-2xs">
+                                        <i data-lucide="clock" class="w-3 h-3 text-amber-700 animate-pulse"></i>
+                                        <span>Deletion Pending Approval</span>
+                                    </span>
+                                    {% elif appt.status == 'COMPLETED' %}
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 gap-1">
+                                        <i data-lucide="check-circle-2" class="w-3 h-3 text-emerald-600"></i>
+                                        <span>Completed</span>
+                                    </span>
+                                    {% elif appt.status == 'CONFIRMED' %}
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-teal-50 text-teal-800 border border-teal-200">
+                                        Confirmed
+                                    </span>
+                                    {% elif appt.status == 'MISSED' or appt.status == 'CANCELLED' %}
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-50 text-rose-800 border border-rose-200">
+                                        {{ appt.get_status_display }}
+                                    </span>
+                                    {% else %}
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-[#0528E3] border border-blue-200">
+                                        Scheduled
+                                    </span>
+                                    {% endif %}
+                                </div>
+
+                                <!-- Action Buttons Strip -->
+                                <div class="flex items-center space-x-1.5">
+                                    <a href="{% url 'patients:patient_detail' appt.patient.pk %}" 
+                                       class="px-3 py-1.5 text-xs font-bold text-slate-700 hover:text-[#0528E3] bg-white hover:bg-slate-100 rounded-xl border border-slate-200 shadow-2xs transition">
+                                        Open Chart
+                                    </a>
+
+                                    {% if appt.status != 'COMPLETED' and appt.scheduled_date <= today %}
+                                    <form method="POST" action="{% url 'appointments:appointment_update_status' appt.pk %}" class="inline-flex">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="status" value="COMPLETED">
+                                        <button type="submit" 
+                                                class="px-3 py-1.5 text-xs font-bold bg-[#0528E3] hover:bg-[#031B9E] text-white rounded-xl shadow-xs transition cursor-pointer flex items-center gap-1">
+                                            <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                            <span>Complete</span>
+                                        </button>
+                                    </form>
+                                    {% endif %}
+
+                                    <!-- Delete / Removal Request Button -->
+                                    {% if appt.pk not in pending_deletion_appt_ids %}
+                                    <button type="button" 
+                                            data-open-delete-appt="true"
+                                            data-appt-id="{{ appt.pk }}"
+                                            data-patient-name="{{ appt.patient.full_name }}"
+                                            data-appt-date="{{ appt.scheduled_date|date:'d M Y' }}"
+                                            class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl border border-transparent hover:border-rose-200 transition cursor-pointer" 
+                                            title="Request Deletion / Removal">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                    {% endif %}
+                                </div>
+
+                            </div>
+
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                </div>
+                {% empty %}
+                <div class="p-16 text-center text-slate-500 text-xs">
+                    <i data-lucide="calendar-off" class="w-8 h-8 mx-auto text-slate-300 mb-2"></i>
+                    <p class="font-bold text-slate-700">No scheduled visits in this timeframe.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- TAB 2: TODAY'S TIMELINE                                        -->
+        <!-- ============================================================== -->
+        <div data-cal-panel="daily" class="hidden p-4 sm:p-6 space-y-3.5">
+            <div class="grid grid-cols-1 gap-3">
+                {% for appt in daily_appointments %}
+                <div data-appt-item="true"
+                     data-search-text="{{ appt.patient.full_name }} {{ appt.patient.hospice_number }} {% if clinical_access %}{{ appt.reason }} {{ appt.patient.primary_diagnosis }} {% endif %}{{ appt.location }} {{ appt.staff_member.user.display_name }}"
+                     data-appt-type="{{ appt.get_appointment_type_display }}"
+                     data-appt-status="{{ appt.get_status_display }}"
+                     class="p-4 rounded-xl border transition duration-150 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 {% if appt.status == 'COMPLETED' %}bg-slate-50/60 border-slate-200{% else %}bg-white border-slate-200/90 shadow-2xs hover:border-slate-300{% endif %}">
+                    
+                    <!-- Left Block: Time + Modality + Patient & Clinical Details -->
+                    <div class="flex items-start space-x-3.5 min-w-0 flex-1">
+                        <!-- Time Badge -->
+                        <div class="w-20 flex-shrink-0 text-center p-2 rounded-xl border {% if appt.status == 'COMPLETED' %}bg-slate-100 border-slate-200 text-slate-600{% else %}bg-blue-50/80 border-blue-200 text-[#0528E3]{% endif %}">
+                            <span class="text-sm font-black font-mono block tracking-tight">
+                                {{ appt.scheduled_time|time:"H:i" }}
+                            </span>
+                            <span class="text-[10px] font-mono font-bold block opacity-75">
+                                {{ appt.duration_minutes }}m
+                            </span>
+                        </div>
+
+                        <!-- Patient & Clinical Description -->
+                        <div class="min-w-0 flex-1 space-y-1.5">
+                            
+                            <!-- Row 1: Name, Hospice No, Modality Pill, Diagnosis -->
+                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <a href="{% url 'patients:patient_detail' appt.patient.pk %}" 
+                                   class="text-xs sm:text-sm font-black text-slate-900 hover:text-[#0528E3] hover:underline">
+                                    {{ appt.patient.full_name }}
+                                </a>
+                                <span class="font-mono text-[10.5px] font-bold text-[#0528E3] bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+                                    {{ appt.patient.hospice_number }}
+                                </span>
+
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider
+                                    {% if appt.appointment_type == 'HOME_VISIT' %}bg-teal-50 text-teal-800 border border-teal-200
+                                    {% elif appt.appointment_type == 'DAY_CARE' %}bg-purple-50 text-purple-800 border border-purple-200
+                                    {% else %}bg-blue-50 text-[#0528E3] border border-blue-200{% endif %}">
+                                    {{ appt.get_appointment_type_display }}
+                                </span>
+
+                                {% if clinical_access and appt.patient.primary_diagnosis %}
+                                <span class="text-[11px] text-slate-500 font-medium truncate max-w-xs block">
+                                    &bull; {{ appt.patient.primary_diagnosis }}
+                                </span>
+                                {% endif %}
+                            </div>
+
+                            <!-- Row 2: Clinical Focus & Reason Block -->
+                            {% if clinical_access and appt.reason %}
+                            <div class="p-2 bg-slate-50/90 rounded-lg border border-slate-100 text-xs text-slate-700 leading-relaxed font-normal">
+                                <span class="text-slate-400 font-bold text-[10.5px] uppercase tracking-wider block">Clinical Focus</span>
+                                {{ appt.reason }}
+                            </div>
+                            {% endif %}
+
+                            <!-- Row 3: Location & Clinician -->
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 pt-0.5">
+                                <span class="flex items-center">
+                                    <i data-lucide="map-pin" class="w-3.5 h-3.5 mr-1 text-slate-400"></i>
+                                    <span>Location: <strong class="text-slate-700 font-semibold">{{ appt.location }}</strong></span>
+                                </span>
+                                <span class="text-slate-300">&bull;</span>
+                                <span class="flex items-center">
+                                    <i data-lucide="user" class="w-3.5 h-3.5 mr-1 text-slate-400"></i>
+                                    <span>Clinician: <strong class="text-slate-700 font-semibold">{{ appt.staff_member.user.display_name }}</strong></span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Block: Status Indicator & Actions -->
+                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between lg:justify-end gap-2.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                        
+                        <!-- Status Badge -->
+                        <div>
+                            {% if appt.pk in pending_deletion_appt_ids %}
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300 gap-1 shadow-2xs">
+                                <i data-lucide="clock" class="w-3 h-3 text-amber-700 animate-pulse"></i>
+                                <span>Deletion Pending</span>
+                            </span>
+                            {% elif appt.status == 'COMPLETED' %}
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 gap-1">
+                                <i data-lucide="check-circle-2" class="w-3 h-3 text-emerald-600"></i>
+                                <span>Completed</span>
+                            </span>
+                            {% elif appt.status == 'CONFIRMED' %}
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-teal-50 text-teal-800 border border-teal-200">
+                                Confirmed
+                            </span>
+                            {% elif appt.status == 'MISSED' or appt.status == 'CANCELLED' %}
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-50 text-rose-800 border border-rose-200">
+                                {{ appt.get_status_display }}
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-[#0528E3] border border-blue-200">
+                                Scheduled
+                            </span>
+                            {% endif %}
+                        </div>
+
+                        <!-- Action Buttons Strip -->
+                        <div class="flex items-center space-x-1.5">
+                            <a href="{% url 'patients:patient_detail' appt.patient.pk %}" 
+                               class="px-3 py-1.5 text-xs font-bold text-slate-700 hover:text-[#0528E3] bg-white hover:bg-slate-100 rounded-xl border border-slate-200 shadow-2xs transition">
+                                Open Chart
+                            </a>
+
+                            {% if appt.status != 'COMPLETED' and appt.scheduled_date <= today %}
+                            <form method="POST" action="{% url 'appointments:appointment_update_status' appt.pk %}" class="inline-flex">
+                                {% csrf_token %}
+                                <input type="hidden" name="status" value="COMPLETED">
+                                <button type="submit" 
+                                        class="px-3 py-1.5 text-xs font-bold bg-[#0528E3] hover:bg-[#031B9E] text-white rounded-xl shadow-xs transition cursor-pointer flex items-center gap-1">
+                                    <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                    <span>Complete</span>
+                                </button>
+                            </form>
+                            {% endif %}
+
+                            <!-- Delete / Removal Request Button -->
+                            {% if appt.pk not in pending_deletion_appt_ids %}
+                            <button type="button" 
+                                    data-open-delete-appt="true"
+                                    data-appt-id="{{ appt.pk }}"
+                                    data-patient-name="{{ appt.patient.full_name }}"
+                                    data-appt-date="{{ appt.scheduled_date|date:'d M Y' }}"
+                                    class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl border border-transparent hover:border-rose-200 transition cursor-pointer" 
+                                    title="Request Deletion / Removal">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                            {% endif %}
+                        </div>
+
+                    </div>
+
+                </div>
+                {% empty %}
+                <div class="p-16 text-center text-slate-500 text-xs">
+                    <i data-lucide="calendar-check" class="w-8 h-8 mx-auto text-slate-300 mb-2"></i>
+                    <p class="font-bold text-slate-700">No consultations or visits scheduled for today.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- TAB 3: MASTER REGISTER (ALL)                                   -->
+        <!-- ============================================================== -->
+        <div data-cal-panel="all" class="hidden overflow-x-auto">
+            <table class="w-full text-left text-xs divide-y divide-slate-100">
+                <thead class="bg-slate-50/80 text-[10px] font-bold uppercase text-slate-500 tracking-wider">
+                    <tr>
+                        <th class="px-4 py-3">Scheduled Date</th>
+                        <th class="px-4 py-3">Patient</th>
+                        <th class="px-4 py-3">Modality & Clinician</th>
+                        <th class="px-4 py-3">Status</th>
+                        <th class="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-medium">
+                    {% for appt in all_appointments %}
+                    <tr data-appt-item="true"
+                        data-search-text="{{ appt.patient.full_name }} {{ appt.patient.hospice_number }} {% if clinical_access %}{{ appt.reason }} {{ appt.patient.primary_diagnosis }} {% endif %}{{ appt.location }} {{ appt.staff_member.user.display_name }}"
+                        data-appt-type="{{ appt.get_appointment_type_display }}"
+                        data-appt-status="{{ appt.get_status_display }}"
+                        class="hover:bg-slate-50/80 transition {% if appt.status == 'COMPLETED' %}bg-slate-50/40{% endif %}">
+                        <td class="px-4 py-3 whitespace-nowrap font-mono">
+                            <span class="font-bold text-slate-900">{{ appt.scheduled_date|date:"d M Y" }}</span>
+                            <span class="text-[10px] text-slate-400 block">{{ appt.scheduled_time|time:"H:i" }}</span>
+                        </td>
+                        <td class="px-4 py-3">
+                            <a href="{% url 'patients:patient_detail' appt.patient.pk %}" class="font-bold text-slate-900 hover:text-[#0528E3] block">
+                                {{ appt.patient.full_name }}
+                            </a>
+                            <span class="text-[10px] text-[#0528E3] font-mono font-bold">{{ appt.patient.hospice_number }}</span>
+                        </td>
+                        <td class="px-4 py-3">
+                            <div class="font-semibold text-slate-800">{{ appt.get_appointment_type_display }}</div>
+                            <div class="text-[10px] text-slate-500">{{ appt.staff_member.user.display_name }} &bull; {{ appt.location }}</div>
+                        </td>
+                        <td class="px-4 py-3 whitespace-nowrap">
+                            {% if appt.pk in pending_deletion_appt_ids %}
+                            <span class="px-2 py-0.5 rounded text-[9.5px] font-black uppercase bg-amber-100 text-amber-900 border border-amber-300">
+                                Deletion Pending
+                            </span>
+                            {% elif appt.status == 'COMPLETED' %}
+                            <span class="px-2 py-0.5 rounded text-[9.5px] font-black uppercase bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                Completed
+                            </span>
+                            {% else %}
+                            <span class="px-2 py-0.5 rounded text-[9.5px] font-bold uppercase bg-slate-100 text-slate-700">
+                                {{ appt.get_status_display }}
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <div class="flex items-center justify-end space-x-1.5">
+                                <a href="{% url 'patients:patient_detail' appt.patient.pk %}" class="px-2.5 py-1 text-xs font-bold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-100">
+                                    Chart
+                                </a>
+                                {% if appt.pk not in pending_deletion_appt_ids %}
+                                <button type="button" 
+                                        data-open-delete-appt="true"
+                                        data-appt-id="{{ appt.pk }}"
+                                        data-patient-name="{{ appt.patient.full_name }}"
+                                        data-appt-date="{{ appt.scheduled_date|date:'d M Y' }}"
+                                        class="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer" title="Request Deletion">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="px-6 py-12 text-center text-slate-400">
+                            No appointments found.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <!-- ================= REQUEST DELETION MODAL ================= -->
+    <div id="delete-appt-modal" data-modal-root="true" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div class="w-12 h-12 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center">
+                <i data-lucide="trash-2" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-black text-slate-900">Request Appointment Deletion</h3>
+                <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Submit a formal deletion request for <strong id="delete-appt-patient-name" class="text-slate-900"></strong> on <span id="delete-appt-date" class="font-mono font-bold"></span>.
+                    Once approved by Operations, this visit/task will be permanently purged and removed from the schedule.
+                </p>
+            </div>
+            <form id="delete-appt-form" method="POST" action="#" class="space-y-3">
+                {% csrf_token %}
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        Reason for Deletion <span class="text-rose-600">*</span>
+                    </label>
+                    <textarea name="reason" rows="2" required placeholder="e.g. Completed visit already documented in encounter, redundant booking, cancelled visit..." class="w-full text-xs p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 focus:outline-none"></textarea>
+                </div>
+                <div class="flex items-center justify-end space-x-2 pt-2">
+                    <button type="button" data-close-modal="#delete-appt-modal" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-4 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-xs transition cursor-pointer">
+                        Submit Deletion Request
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= BOOK APPOINTMENT MODAL ================= -->
+    <div id="schedule-appt-modal" data-modal-root="true" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center space-x-2">
+                    <i data-lucide="calendar-plus" class="w-5 h-5 text-[#0528E3]"></i>
+                    <h3 class="text-base font-black text-slate-900">Book New Visit / Appointment</h3>
+                </div>
+                <button type="button" data-close-modal="#schedule-appt-modal" class="text-slate-400 hover:text-slate-600 cursor-pointer" aria-label="Close modal">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3">
+                <p class="text-xs text-slate-500">Select an active patient to schedule an encounter or home route visit:</p>
+                <div class="relative">
+                    <input type="text" 
+                           id="modal-patient-search"
+                           placeholder="Type to filter active patients..." 
+                           class="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-[#0528E3] focus:outline-none">
+                    <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-3"></i>
+                </div>
+
+                <div class="max-h-56 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                    {% for p in recent_patients %}
+                    <div data-modal-patient-row="true"
+                         data-patient-search="{{ p.full_name }} {{ p.hospice_number }}"
+                         class="p-2.5 hover:bg-slate-50 flex items-center justify-between text-xs">
+                        <div>
+                            <span class="font-bold text-slate-900 block">{{ p.full_name }}</span>
+                            <span class="text-[10px] text-slate-500 font-mono">{{ p.hospice_number }}</span>
+                        </div>
+                        <a href="{% url 'appointments:appointment_create' p.pk %}" 
+                           class="px-3 py-1 bg-[#0528E3] hover:bg-[#031B9E] text-white text-[11px] font-bold rounded-lg transition shadow-2xs">
+                            Schedule &rarr;
+                        </a>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script nonce="{{ csp_nonce }}">
+(function() {
+    const searchInput = document.getElementById('cal-filter-search');
+    const typeSelect = document.getElementById('cal-filter-type');
+    const statusSelect = document.getElementById('cal-filter-status');
+    const modalPatientSearch = document.getElementById('modal-patient-search');
+
+    function applyFilters() {
+        const q = (searchInput ? searchInput.value : '').toLowerCase().trim();
+        const t = (typeSelect ? typeSelect.value : '').toLowerCase().trim();
+        const s = (statusSelect ? statusSelect.value : '').toLowerCase().trim();
+        document.querySelectorAll('[data-appt-item="true"]').forEach(function(el) {
+            const text = (el.getAttribute('data-search-text') || '').toLowerCase();
+            const itemType = (el.getAttribute('data-appt-type') || '').toLowerCase();
+            const itemStatus = (el.getAttribute('data-appt-status') || '').toLowerCase();
+            const match = (!q || text.includes(q)) && (!t || itemType.includes(t)) && (!s || itemStatus.includes(s));
+            el.classList.toggle('hidden', !match);
+        });
+    }
+
+    function switchCalTab(tabName) {
+        document.querySelectorAll('[data-cal-panel]').forEach(function(panel) {
+            panel.classList.toggle('hidden', panel.getAttribute('data-cal-panel') !== tabName);
+        });
+        document.querySelectorAll('[data-cal-tab]').forEach(function(btn) {
+            const active = btn.getAttribute('data-cal-tab') === tabName;
+            btn.classList.toggle('border-[#0528E3]', active);
+            btn.classList.toggle('text-[#0528E3]', active);
+            btn.classList.toggle('border-transparent', !active);
+            btn.classList.toggle('text-slate-500', !active);
+            btn.classList.toggle('hover:text-slate-900', !active);
+        });
+    }
+
+    document.addEventListener('click', function(evt) {
+        const target = evt.target;
+        if (!(target instanceof Element)) return;
+
+        const tabBtn = target.closest('[data-cal-tab]');
+        if (tabBtn) {
+            switchCalTab(tabBtn.getAttribute('data-cal-tab'));
+            return;
+        }
+
+        const delBtn = target.closest('[data-open-delete-appt="true"]');
+        if (delBtn) {
+            const apptId = delBtn.getAttribute('data-appt-id') || '';
+            const patientName = delBtn.getAttribute('data-patient-name') || '';
+            const apptDate = delBtn.getAttribute('data-appt-date') || '';
+            const modal = document.getElementById('delete-appt-modal');
+            const nameEl = document.getElementById('delete-appt-patient-name');
+            const dateEl = document.getElementById('delete-appt-date');
+            const formEl = document.getElementById('delete-appt-form');
+            if (nameEl) nameEl.textContent = patientName;
+            if (dateEl) dateEl.textContent = apptDate;
+            if (formEl && apptId) formEl.setAttribute('action', '/appointments/' + apptId + '/request-delete/');
+            if (modal) {
+                modal.classList.remove('hidden');
+                if (window.lucide) lucide.createIcons();
+            }
+        }
+    });
+
+    if (searchInput) searchInput.addEventListener('input', applyFilters);
+    if (typeSelect) typeSelect.addEventListener('change', applyFilters);
+    if (statusSelect) statusSelect.addEventListener('change', applyFilters);
+
+    if (modalPatientSearch) {
+        modalPatientSearch.addEventListener('input', function() {
+            const q = modalPatientSearch.value.toLowerCase().trim();
+            document.querySelectorAll('[data-modal-patient-row="true"]').forEach(function(row) {
+                const hay = (row.getAttribute('data-patient-search') || '').toLowerCase();
+                row.classList.toggle('hidden', Boolean(q) && !hay.includes(q));
+            });
+        });
+    }
+})();
+</script>
+{% endblock %}

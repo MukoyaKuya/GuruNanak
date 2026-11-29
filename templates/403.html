@@ -1,0 +1,28 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Access Denied | Guru Nanak Hospital HMS</title>
+    <link rel="stylesheet" href="{% static 'css/custom.css' %}">
+</head>
+
+<body class="error-page">
+    <a href="#main" class="skip-link">Skip to content</a>
+    <main id="main" class="error-card">
+        <img src="{% static 'images/logo.svg' %}" alt="Guru Nanak Hospital" class="error-logo">
+        <p class="error-kicker">HTTP 403</p>
+        <h1>Access Denied</h1>
+        <p>You do not have permission to view or perform operations on this page.</p>
+        {% if user.is_authenticated %}
+        <p class="error-meta">Signed in as <strong>{{ user.display_name }}</strong> ({{ user.get_role_display|default:"Staff" }})</p>
+        {% endif %}
+        <p class="error-actions">
+            <a href="/">Dashboard</a>
+        </p>
+    </main>
+</body>
+
+</html>

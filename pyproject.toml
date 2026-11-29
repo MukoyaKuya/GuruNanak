@@ -1,0 +1,90 @@
+[project]
+name = "guru-nanak-hms"
+version = "1.0.0"
+description = "Guru Nanak Hospital Management System"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "django>=5.2.15,<5.3",
+    "djangorestframework>=3.15.0",
+    "django-filter>=24.0",
+    "django-htmx>=1.18.0",
+    "django-cors-headers>=4.3.0",
+    "drf-spectacular>=0.27.0",
+    "celery>=5.4.0",
+    "redis>=5.0.0",
+    "pillow>=10.3.0",
+    "psycopg[binary]>=3.1.0",
+    "mysqlclient>=2.2.4",
+    "python-dotenv>=1.2.2",
+    "pyodbc>=5.3.0",  # Local Windows ODBC bridge for legacy Microsoft Access migration utilities
+    "reportlab>=5.0.1",
+    "cryptography>=42.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2.0",
+    "pytest-django>=4.8.0",
+    "pytest-cov>=5.0.0",
+    "ruff>=0.4.0",
+    "mypy>=1.10.0",
+    "django-stubs>=5.1.0",
+    "pre-commit>=3.7.0",
+]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["apps*", "config*", "api*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+exclude = [
+    "**/migrations/*",
+    ".venv",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "S", "B", "UP"]
+ignore = ["F403", "F405", "E501", "B008", "S104", "S108"]
+
+[tool.ruff.lint.per-file-ignores]
+"legacy/*" = ["E402", "S101", "S311", "B905", "S110"]
+"sync_*.py" = ["E402", "S101", "S311", "B905", "S110"]
+"passenger_wsgi.py" = ["E402"]
+"scripts/*" = ["S101", "S311", "S608"]
+"tests/*" = ["S101", "S105", "S106", "S311"]
+"config/settings/test.py" = ["S105"]
+"apps/*/management/commands/*" = ["S311", "S106"]
+"apps/documents/malware.py" = ["S603"]
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["mypy_django_plugin.main"]
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+exclude = [
+    "venv",
+    ".venv",
+    "migrations",
+]
+
+[tool.django-stubs]
+django_settings_module = "config.settings.test"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["tests.py", "test_*.py", "*_tests.py"]
+addopts = "--reuse-db -v"
+
+[dependency-groups]
+dev = [
+    "django-stubs>=6.1.0",
+]
+

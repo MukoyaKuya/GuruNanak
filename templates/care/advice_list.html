@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Clinical Advices & Care Guides - Guru Nanak Hospital HMS{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header & Search Bar -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
+        <div>
+            <div class="flex items-center space-x-2">
+                <div class="w-8 h-8 rounded-xl bg-blue-50 text-[#0528E3] flex items-center justify-center font-bold">
+                    <i data-lucide="book-open" class="w-4 h-4 text-[#0528E3]"></i>
+                </div>
+                <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Clinical Advices & Patient Guides</h1>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">
+                Standardized hospital protocols, step-by-step clinical guidelines, and patient self-care instructions.
+            </p>
+        </div>
+
+        <div class="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
+            <!-- Search Form -->
+            <form method="GET" class="flex items-center gap-2 max-w-sm w-full">
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+                    <input type="text" name="q" value="{{ query|default:'' }}" 
+                           placeholder="Search procedure, advice..." 
+                           class="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0528E3] focus:outline-none">
+                </div>
+                <button type="submit" class="px-3.5 py-2 text-xs font-bold text-white bg-[#0528E3] hover:bg-[#031B9E] rounded-xl shadow-xs transition">
+                    Search
+                </button>
+                {% if query %}
+                <a href="{% url 'care:advice_list' %}" class="px-3 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+                    Clear
+                </a>
+                {% endif %}
+            </form>
+
+            {% if can_edit %}
+            <a href="{% url 'care:advice_create' %}" class="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition flex items-center gap-1.5 shrink-0">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Add New Guide</span>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Advice Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {% for advice in advices %}
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 space-y-3 flex flex-col justify-between hover:border-slate-300 transition">
+            
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="inline-block px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-[#0528E3] text-[10px] font-black tracking-wider uppercase">
+                        {{ advice.procedure }}
+                    </span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-slate-400 font-medium">Protocol #{{ forloop.counter }}</span>
+                        {% if can_edit %}
+                        <a href="{% url 'care:advice_edit' advice.id %}" 
+                           class="p-1 rounded-lg text-slate-400 hover:text-[#0528E3] hover:bg-blue-50 transition" 
+                           title="Edit Guide">
+                            <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                        </a>
+                        <form method="POST" action="{% url 'care:advice_delete' advice.id %}" 
+                              data-confirm="Are you sure you want to delete this clinical guide?"
+                              class="inline">
+                            {% csrf_token %}
+                            <button type="submit" class="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer" title="Delete Guide">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <h2 class="text-base font-bold text-slate-900 tracking-tight">
+                    {{ advice.heading|default:advice.procedure }}
+                </h2>
+
+                <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 text-xs text-slate-700 leading-relaxed font-sans whitespace-pre-line max-h-64 overflow-y-auto"
+                     id="advice-text-{{ advice.id }}">
+{{ advice.advice_text }}
+                </div>
+            </div>
+
+            <!-- Card Actions -->
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+                <span class="text-[10px] text-slate-400">Category: {{ advice.category }}</span>
+                
+                <div class="flex items-center gap-2">
+                    {% if can_edit %}
+                    <a href="{% url 'care:advice_edit' advice.id %}" 
+                       class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#0528E3] bg-blue-50/80 hover:bg-blue-100 border border-blue-200 transition flex items-center gap-1">
+                        <i data-lucide="pencil" class="w-3 h-3"></i>
+                        <span>Edit</span>
+                    </a>
+                    {% endif %}
+
+                    <button type="button" 
+                            data-copy-target="#advice-text-{{ advice.id }}"
+                            data-copied-label="Copied to Clipboard!"
+                            class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        <span data-copy-label>Copy Advice</span>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+        {% empty %}
+        <div class="col-span-full p-12 text-center bg-white rounded-2xl border border-slate-200 space-y-2">
+            <i data-lucide="book-open-check" class="w-10 h-10 mx-auto text-slate-300"></i>
+            <h3 class="text-sm font-bold text-slate-700">No Clinical Advices Found</h3>
+            <p class="text-xs text-slate-400">Try adjusting your search keywords or add a new guide.</p>
+            {% if can_edit %}
+            <a href="{% url 'care:advice_create' %}" class="inline-flex items-center gap-1.5 mt-2 px-4 py-2 text-xs font-bold text-white bg-[#0528E3] hover:bg-[#031B9E] rounded-xl transition">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Add First Clinical Guide</span>
+            </a>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+
+</div>
+{% endblock %}

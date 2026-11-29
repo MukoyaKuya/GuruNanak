@@ -1,0 +1,231 @@
+{% extends 'base.html' %}
+
+{% block title %}Patient Directory - Guru Nanak Hospital HMS{% endblock %}
+
+{% block content %}
+<div class="space-y-3">
+    
+    <!-- Header & Quick Action -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white px-4 py-3.5 rounded-xl border border-slate-200 shadow-sm">
+        <div class="flex items-center space-x-3">
+            <div class="w-9 h-9 rounded-lg bg-blue-50 text-[#0528E3] flex items-center justify-center border border-blue-200">
+                <i data-lucide="users" class="w-5 h-5"></i>
+            </div>
+            <div>
+                <h1 class="text-lg font-black text-slate-900 tracking-tight">Patient Directory</h1>
+                <p class="text-[11px] text-slate-500 font-medium">Guru Nanak Hospital Central Electronic Health Records &amp; Cohort Management</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-2">
+            <a href="{% url 'patients:patient_register' %}" class="inline-flex items-center px-3.5 py-1.5 text-xs font-bold bg-[#0528E3] hover:bg-[#031B9E] text-white rounded-lg shadow-sm transition space-x-1.5">
+                <i data-lucide="user-plus" class="w-3.5 h-3.5 text-red-300"></i>
+                <span>Register Patient</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Tab Navigation: assigned caseload first; the operational registry is role-gated. -->
+    <div class="flex items-center space-x-2 border-b border-slate-200 px-1">
+        <a href="{% url 'patients:patient_list' %}?tab=caseload" 
+           class="inline-flex items-center space-x-2 px-4 py-2.5 text-xs font-bold border-b-2 transition duration-150 {% if selected_tab == 'caseload' %}border-[#0528E3] text-[#0528E3] bg-blue-50/50 rounded-t-lg{% else %}border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300{% endif %}">
+            <i data-lucide="calendar-check-2" class="w-4 h-4"></i>
+            <span>Assigned Caseload (This Week)</span>
+            <span id="caseload-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold {% if selected_tab == 'caseload' %}bg-[#0528E3] text-white{% else %}bg-slate-100 text-slate-600{% endif %}">
+                {{ caseload_count }}
+            </span>
+        </a>
+
+        {% if can_view_master_registry %}
+        <a href="{% url 'patients:patient_list' %}?tab=master" 
+           class="inline-flex items-center space-x-2 px-4 py-2.5 text-xs font-bold border-b-2 transition duration-150 {% if selected_tab == 'master' %}border-[#0528E3] text-[#0528E3] bg-blue-50/50 rounded-t-lg{% else %}border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300{% endif %}">
+            <i data-lucide="database" class="w-4 h-4"></i>
+            <span>Master Registry</span>
+            <span id="master-registry-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold {% if selected_tab == 'master' %}bg-[#0528E3] text-white{% else %}bg-slate-100 text-slate-600{% endif %}">
+                {{ master_total_count }}
+            </span>
+        </a>
+        {% endif %}
+    </div>
+
+    <!-- Comprehensive Search & Filter Toolbar -->
+    <div class="bg-white p-3.5 rounded-xl shadow-sm border border-slate-200">
+        <form id="patient-filter-form"
+              method="GET" 
+              hx-get="{% url 'patients:patient_list' %}" 
+              hx-target="#patient-table-container" 
+              hx-trigger="keyup changed delay:300ms from:input[type='text'], change from:select, change from:input[type='date']"
+              class="space-y-3">
+            <input type="hidden" name="tab" value="{{ selected_tab }}">
+            <input type="hidden" id="patient-page-input" name="page" value="{{ request.GET.page|default:'' }}">
+            
+            <!-- Row 1: Search, Gender, Care Status, Year & Advanced Toggle -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+                
+                <!-- Search Query Input -->
+                <div class="sm:col-span-4 relative">
+                    <input type="text" 
+                           id="search-input"
+                           name="q" 
+                           value="{{ search_query }}"
+                           placeholder="{% if not is_receptionist and not is_pharmacist %}Search Name, Hospital ID, Phone, Diagnosis...{% else %}Search Name, Hospital ID, Phone, Location...{% endif %}" 
+                           class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 font-medium focus:bg-white focus:ring-1 focus:ring-[#0528E3] focus:border-[#0528E3] focus:outline-none transition">
+                    <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2"></i>
+                </div>
+
+                <!-- Gender / Sex Filter -->
+                <div class="sm:col-span-2">
+                    <select name="sex" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-700 font-semibold focus:bg-white focus:ring-1 focus:ring-[#0528E3] focus:border-[#0528E3] focus:outline-none transition">
+                        <option value="">All Genders</option>
+                        {% for val, label in sex_choices %}
+                        <option value="{{ val }}" {% if selected_sex == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Care Status Filter -->
+                <div class="sm:col-span-2">
+                    <select name="status" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-700 font-semibold focus:bg-white focus:ring-1 focus:ring-[#0528E3] focus:border-[#0528E3] focus:outline-none transition">
+                        <option value="">All Care Statuses</option>
+                        {% for val, label in status_choices %}
+                        <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Registration Year Filter -->
+                <div class="sm:col-span-2">
+                    <select name="year" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-700 font-semibold focus:bg-white focus:ring-1 focus:ring-[#0528E3] focus:border-[#0528E3] focus:outline-none transition">
+                        <option value="">All Reg. Years</option>
+                        {% for yr in years %}
+                        <option value="{{ yr }}" {% if selected_year == yr|stringformat:"i" %}selected{% endif %}>Year {{ yr }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Advanced Filters Toggle & Reset -->
+                <div class="sm:col-span-2 flex items-center space-x-1.5">
+                    <button type="button"
+                            id="toggle-advanced-filters-btn"
+                            class="flex-1 inline-flex items-center justify-center px-2.5 py-1.5 text-xs font-bold border rounded-lg transition space-x-1 bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100 cursor-pointer">
+                        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                        <span>Filters</span>
+                    </button>
+
+                    <a href="{% url 'patients:patient_list' %}" 
+                       title="Reset all filters"
+                       class="px-2.5 py-1.5 text-xs font-bold text-slate-500 hover:text-[#991B1B] bg-slate-50 hover:bg-red-50 border border-slate-300 rounded-lg transition flex items-center">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Row 2: Secondary / Advanced Filters (Collapsible / Toggleable) -->
+            <div id="advanced-filters-panel"
+                 class="{% if not selected_date_from and not selected_date_to and not selected_age_group and not selected_county %}hidden {% endif %}pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+                
+                <!-- Registration Date From -->
+                <div class="sm:col-span-3">
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Reg. Date From</label>
+                    <input type="date" 
+                           name="date_from" 
+                           value="{{ selected_date_from }}"
+                           class="w-full px-2.5 py-1 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-800 font-medium focus:bg-white focus:ring-1 focus:ring-[#0528E3] focus:border-[#0528E3] focus:outline-none transition">
+                </div>
+
+                <!-- Registration Date To -->
+                <div class="sm:col-span-3">
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Reg. Date To</label>
+                    <input type="date" 
+                           name="date_to" 
+                           value="{{ selected_date_to }}"
+                           class="w-full px-2.5 py-1 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-800 font-medium focus:bg-white focus:ring-1 focus:ring-[#0528E3] focus:border-[#0528E3] focus:outline-none transition">
+                </div>
+
+                <!-- Age Bracket / Group -->
+                <div class="sm:col-span-3">
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Age Bracket</label>
+                    <select name="age_group" class="w-full px-2.5 py-1 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-700 font-semibold focus:bg-white focus:ring-1 focus:ring-[#0528E3] focus:border-[#0528E3] focus:outline-none transition">
+                        <option value="">All Age Brackets</option>
+                        <option value="pediatric" {% if selected_age_group == 'pediatric' %}selected{% endif %}>Pediatric (&lt; 18 yrs)</option>
+                        <option value="youth" {% if selected_age_group == 'youth' %}selected{% endif %}>Youth (18 - 35 yrs)</option>
+                        <option value="adult" {% if selected_age_group == 'adult' %}selected{% endif %}>Adult (36 - 59 yrs)</option>
+                        <option value="senior" {% if selected_age_group == 'senior' %}selected{% endif %}>Senior (60+ yrs)</option>
+                    </select>
+                </div>
+
+                <!-- County Filter -->
+                <div class="sm:col-span-3">
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">County / Region</label>
+                    <input type="text" 
+                           name="county" 
+                           value="{{ selected_county }}"
+                           placeholder="e.g. Nairobi, Kiambu, Kilifi..." 
+                           class="w-full px-2.5 py-1 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 font-medium focus:bg-white focus:ring-1 focus:ring-[#0528E3] focus:border-[#0528E3] focus:outline-none transition">
+                </div>
+
+            </div>
+        </form>
+    </div>
+
+    <!-- Patient Table Container (Live-synced via CSP-safe HTMX trigger) -->
+    <div id="patient-table-container"
+         hx-get="{% url 'patients:patient_list' %}"
+         hx-include="#patient-filter-form"
+         hx-trigger="pcms:sync"
+         hx-swap="innerHTML"
+         class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        {% include 'patients/partials/patient_table_partial.html' %}
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script nonce="{{ csp_nonce }}">
+(function() {
+    const toggleBtn = document.getElementById('toggle-advanced-filters-btn');
+    const panel = document.getElementById('advanced-filters-panel');
+    if (toggleBtn && panel) {
+        toggleBtn.addEventListener('click', function() {
+            const isHidden = panel.classList.toggle('hidden');
+            toggleBtn.classList.toggle('bg-[#0528E3]', !isHidden);
+            toggleBtn.classList.toggle('text-white', !isHidden);
+            toggleBtn.classList.toggle('border-[#0528E3]', !isHidden);
+        });
+    }
+
+    // Reset page number when filter inputs change
+    const form = document.getElementById('patient-filter-form');
+    const pageInput = document.getElementById('patient-page-input');
+    if (form && pageInput) {
+        form.addEventListener('input', function() { pageInput.value = ''; });
+        form.addEventListener('change', function() { pageInput.value = ''; });
+    }
+
+    // Track current pagination page when Prev/Next links are clicked
+    document.addEventListener('click', function(evt) {
+        const link = evt.target instanceof Element ? evt.target.closest('#patient-table-container a[hx-get]') : null;
+        if (link && pageInput) {
+            try {
+                const url = new URL(link.getAttribute('href') || '', window.location.origin);
+                pageInput.value = url.searchParams.get('page') || '';
+            } catch (e) {}
+        }
+    });
+
+    // Live-sync patient directory every 4 seconds so Operations approvals remove rows automatically
+    // without manual page refresh (works over WSGI/cPanel with zero eval/CSP issues).
+    setInterval(function() {
+        if (document.visibilityState !== 'visible') return;
+        const active = document.activeElement;
+        if (active && form && form.contains(active) && (active.tagName === 'INPUT' || active.tagName === 'SELECT')) {
+            return;
+        }
+        const container = document.getElementById('patient-table-container');
+        if (container && window.htmx) {
+            window.htmx.trigger(container, 'pcms:sync');
+        }
+    }, 4000);
+})();
+</script>
+{% endblock %}

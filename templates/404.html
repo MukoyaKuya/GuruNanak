@@ -1,0 +1,27 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>404 - Page Not Found | Guru Nanak Hospital HMS</title>
+    <link rel="stylesheet" href="{% static 'css/custom.css' %}">
+</head>
+
+<body class="error-page">
+    <a href="#main" class="skip-link">Skip to content</a>
+    <main id="main" class="error-card">
+        <img src="{% static 'images/logo.svg' %}" alt="Guru Nanak Hospital" class="error-logo">
+        <p class="error-kicker">HTTP 404</p>
+        <h1>Page Not Found</h1>
+        <p>The requested URL or clinical resource does not exist on this server.</p>
+        <p class="error-actions">
+            <a href="/">Return to Home</a>
+            <a href="{% url 'patients:patient_list' %}">Patient Directory</a>
+        </p>
+        <p class="error-meta">Guru Nanak Hospital Helpdesk: +254 722 200 413</p>
+    </main>
+</body>
+
+</html>
