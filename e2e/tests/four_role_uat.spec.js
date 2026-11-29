@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
 /**
- * Nairobi Hospice PCMS: 4-Role End-to-End User Acceptance Test (UAT) & Authorization Matrix
+ * Guru Nanak Hospital PCMS: 4-Role End-to-End User Acceptance Test (UAT) & Authorization Matrix
  *
  * Workflow:
  * 1. Receptionist: Intake & register patient with care team assignment (No clinical fields).
@@ -63,7 +63,7 @@ async function logoutUser(page) {
 
 test.describe.configure({ mode: 'serial' });
 
-test.describe('Nairobi Hospice PCMS: 4-Role UAT & Authorization Suite', () => {
+test.describe('Guru Nanak Hospital PCMS: 4-Role UAT & Authorization Suite', () => {
   test.skip(
     missingPasswords.length > 0,
     `Set UAT_*_PASSWORD (or PCMS_E2E_*_PASSWORD) for: ${missingPasswords.join(', ')}`,

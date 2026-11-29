@@ -1,4 +1,4 @@
-"""System checks for Nairobi Hospice PCMS platform integrity and security invariants."""
+"""System checks for Guru Nanak Hospital PCMS platform integrity and security invariants."""
 
 import os
 

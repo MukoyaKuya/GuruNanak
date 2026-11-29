@@ -52,7 +52,7 @@ class Command(BaseCommand):
             return
 
         self.stdout.write(self.style.NOTICE("\n======================================================="))
-        self.stdout.write(self.style.NOTICE(" NAIROBI HOSPICE PCMS: MS ACCESS DATA MIGRATION"))
+        self.stdout.write(self.style.NOTICE(" GURU NANAK HOSPITAL PCMS: MS ACCESS DATA MIGRATION"))
         self.stdout.write(self.style.NOTICE(f" Source: {db_path}"))
         self.stdout.write(
             self.style.NOTICE(f" Mode: {'DRY RUN (No changes saved)' if is_dry_run else 'LIVE IMPORT (Saving to DB)'}")
@@ -381,7 +381,7 @@ class Command(BaseCommand):
                         appt_type = AppointmentTypeChoices.CLINIC_VISIT
                     else:
                         enc_type = EncounterTypeChoices.CLINIC_VISIT
-                        loc = "Nairobi Hospice Outpatient Clinic"
+                        loc = "Guru Nanak Hospital Outpatient Clinic"
                         appt_type = AppointmentTypeChoices.CLINIC_VISIT
 
                     # Extract Clinical Details
@@ -445,7 +445,7 @@ class Command(BaseCommand):
                     )
 
                     notes_lines = [
-                        f"Legacy Clinician: {doctor_name or 'Nairobi Hospice Clinical Team'}",
+                        f"Legacy Clinician: {doctor_name or 'Guru Nanak Hospital Clinical Team'}",
                         f"Vitals: {vitals_summary}",
                         f"Reported Symptoms: {symptoms_text}",
                     ]
@@ -572,7 +572,7 @@ class Command(BaseCommand):
                                 start_date=rx_date_val,
                                 status=MedicationStatusChoices.COMPLETED,
                                 prescriber=admin_user,
-                                prescriber_name="Nairobi Hospice Medical Officer",
+                                prescriber_name="Guru Nanak Hospital Medical Officer",
                                 instructions_for_caregiver=f"Type: {dtype}. Duration: {duration}",
                             )
                             imported_meds_count += 1

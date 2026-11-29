@@ -1,1 +1,1 @@
-"""Settings package for Nairobi Hospice PCMS."""
+"""Settings package for Guru Nanak Hospital PCMS."""

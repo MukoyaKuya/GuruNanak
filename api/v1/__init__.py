@@ -1,1 +1,1 @@
-"""API v1 package for Nairobi Hospice PCMS."""
+"""API v1 package for Guru Nanak Hospital PCMS."""

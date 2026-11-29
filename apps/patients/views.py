@@ -83,7 +83,7 @@ class PatientListView(LoginRequiredMixin, HtmxTemplateMixin, ListView):
 
 class PatientDetailView(LoginRequiredMixin, DetailView):
     """
-    Patient 360° Workspace - Central clinical cockpit for Nairobi Hospice staff.
+    Patient 360° Workspace - Central clinical cockpit for Guru Nanak Hospital staff.
     """
 
     model = Patient

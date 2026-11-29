@@ -1,4 +1,4 @@
-"""Reusable class-based view mixins for Nairobi Hospice PCMS."""
+"""Reusable class-based view mixins for Guru Nanak Hospital PCMS."""
 
 from __future__ import annotations
 

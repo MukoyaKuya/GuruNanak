@@ -1,5 +1,5 @@
 """
-Development settings for Nairobi Hospice PCMS.
+Development settings for Guru Nanak Hospital PCMS.
 """
 
 from .base import *

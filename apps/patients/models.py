@@ -62,7 +62,7 @@ class Patient(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     hospice_number = models.CharField(
-        max_length=30, unique=True, db_index=True, help_text=_("Unique Nairobi Hospice Identifier, e.g. NH-2026-0001")
+        max_length=30, unique=True, db_index=True, help_text=_("Unique Guru Nanak Hospital Identifier, e.g. NH-2026-0001")
     )
     first_name = models.CharField(max_length=100)
     middle_name = models.CharField(max_length=100, blank=True)

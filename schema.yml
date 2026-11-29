@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
-  title: Nairobi Hospice PCMS API
+  title: Guru Nanak Hospital PCMS API
   version: 1.0.0
-  description: Clinical and Operational API for Nairobi Hospice Palliative Care Management
+  description: Clinical and Operational API for Guru Nanak Hospital Palliative Care Management
     System
 paths:
   /api/v1/appointments/:
@@ -2512,7 +2512,7 @@ components:
         hospice_number:
           type: string
           readOnly: true
-          description: Unique Nairobi Hospice Identifier, e.g. NH-2026-0001
+          description: Unique Guru Nanak Hospital Identifier, e.g. NH-2026-0001
         first_name:
           type: string
           maxLength: 100
@@ -2717,7 +2717,7 @@ components:
         hospice_number:
           type: string
           readOnly: true
-          description: Unique Nairobi Hospice Identifier, e.g. NH-2026-0001
+          description: Unique Guru Nanak Hospital Identifier, e.g. NH-2026-0001
         first_name:
           type: string
           maxLength: 100
