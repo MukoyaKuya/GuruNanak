@@ -6,6 +6,7 @@ from django.views.generic import ListView, View
 
 from apps.accounts.permissions import ClinicalStaffRequiredMixin, can_record_medications
 from apps.patients.access import authorized_patient_queryset, can_access_clinical_phi, get_authorized_patient_or_404
+from apps.patients.identity import check_identity_gate, find_lookalikes, identity_context
 
 from .forms import MedicationStatementForm
 from .models import MedicationStatement, MedicationStatusChoices
@@ -68,14 +69,20 @@ class MedicationCreateView(ClinicalStaffRequiredMixin, View):
             raise PermissionDenied("Only prescribers, nurses, and pharmacists may record medications.")
         patient = get_authorized_patient_or_404(request.user, patient_id)
         form = MedicationStatementForm()
-        return render(request, "medications/medication_form.html", {"form": form, "patient": patient})
+        return render(
+            request,
+            "medications/medication_form.html",
+            {"form": form, "patient": patient, **identity_context(patient, request.user)},
+        )
 
     def post(self, request, patient_id):
         if not can_record_medications(request.user):
             raise PermissionDenied("Only prescribers, nurses, and pharmacists may record medications.")
         patient = get_authorized_patient_or_404(request.user, patient_id)
         form = MedicationStatementForm(request.POST)
-        if form.is_valid():
+        lookalikes = find_lookalikes(patient, user=request.user)
+        identity_error = check_identity_gate(request, patient, lookalikes)
+        if form.is_valid() and not identity_error:
             cd = form.cleaned_data
             med = prescribe_medication(
                 patient=patient,
@@ -90,7 +97,15 @@ class MedicationCreateView(ClinicalStaffRequiredMixin, View):
             )
             messages.success(request, f"Medication {med.medication_name} added to {patient.full_name}'s record.")
             return redirect("patients:patient_detail", pk=patient.pk)
-        return render(request, "medications/medication_form.html", {"form": form, "patient": patient})
+        return render(
+            request,
+            "medications/medication_form.html",
+            {
+                "form": form,
+                "patient": patient,
+                **identity_context(patient, request.user, lookalikes=lookalikes, error=identity_error),
+            },
+        )
 
 
 class MedicationStatusUpdateView(ClinicalStaffRequiredMixin, View):

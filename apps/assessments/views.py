@@ -6,6 +6,7 @@ from django.views.generic import DetailView, ListView, View
 
 from apps.accounts.permissions import ClinicalStaffRequiredMixin
 from apps.patients.access import authorized_patient_queryset, can_access_clinical_phi, get_authorized_patient_or_404
+from apps.patients.identity import check_identity_gate, find_lookalikes, identity_context
 
 from .forms import AssessmentAmendmentForm, AssessmentForm
 from .models import Assessment, AssessmentTypeChoices
@@ -86,7 +87,11 @@ class AssessmentCreateView(ClinicalStaffRequiredMixin, View):
         patient = get_authorized_patient_or_404(request.user, patient_id)
         ass_type = request.GET.get("type", AssessmentTypeChoices.INITIAL)
         form = AssessmentForm(initial={"assessment_type": ass_type})
-        return render(request, "assessments/assessment_form.html", {"form": form, "patient": patient})
+        return render(
+            request,
+            "assessments/assessment_form.html",
+            {"form": form, "patient": patient, **identity_context(patient, request.user)},
+        )
 
     def post(self, request, patient_id):
         if request.user.is_receptionist:
@@ -95,7 +100,9 @@ class AssessmentCreateView(ClinicalStaffRequiredMixin, View):
             raise PermissionDenied("Receptionists are not authorized to record clinical assessments.")
         patient = get_authorized_patient_or_404(request.user, patient_id)
         form = AssessmentForm(request.POST)
-        if form.is_valid():
+        lookalikes = find_lookalikes(patient, user=request.user)
+        identity_error = check_identity_gate(request, patient, lookalikes)
+        if form.is_valid() and not identity_error:
             assessment = form.save(commit=False)
             assessment.patient = patient
             assessment.assessor = request.user
@@ -109,7 +116,15 @@ class AssessmentCreateView(ClinicalStaffRequiredMixin, View):
             assessment.save()
             messages.success(request, f"{assessment.get_assessment_type_display()} recorded for {patient.full_name}.")
             return redirect("patients:patient_detail", pk=patient.pk)
-        return render(request, "assessments/assessment_form.html", {"form": form, "patient": patient})
+        return render(
+            request,
+            "assessments/assessment_form.html",
+            {
+                "form": form,
+                "patient": patient,
+                **identity_context(patient, request.user, lookalikes=lookalikes, error=identity_error),
+            },
+        )
 
 
 class AssessmentAmendView(ClinicalStaffRequiredMixin, View):

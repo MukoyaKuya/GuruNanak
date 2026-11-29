@@ -55,6 +55,16 @@ def patient_photo_upload_path(instance, filename: str) -> str:
     return f"patients/{uuid.uuid4().hex}{ext}"
 
 
+class HospitalWardChoices(models.TextChoices):
+    MEDICAL_MALE = "MEDICAL_MALE", _("Medical Ward (Male)")
+    MEDICAL_FEMALE = "MEDICAL_FEMALE", _("Medical Ward (Female)")
+    SURGICAL = "SURGICAL", _("Surgical Ward")
+    MATERNITY = "MATERNITY", _("Maternity Ward")
+    PAEDIATRIC = "PAEDIATRIC", _("Paediatric Ward")
+    ICU_HDU = "ICU_HDU", _("ICU / HDU")
+    PRIVATE_WING = "PRIVATE_WING", _("Private Wing")
+
+
 class Patient(models.Model):
     """
     Patient core master identity and demographics.
@@ -62,7 +72,10 @@ class Patient(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     hospice_number = models.CharField(
-        max_length=30, unique=True, db_index=True, help_text=_("Unique Guru Nanak Hospital Identifier, e.g. NH-2026-0001")
+        max_length=30,
+        unique=True,
+        db_index=True,
+        help_text=_("Unique Guru Nanak Hospital Identifier, e.g. NH-2026-0001"),
     )
     first_name = models.CharField(max_length=100)
     middle_name = models.CharField(max_length=100, blank=True)
@@ -145,6 +158,17 @@ class Patient(models.Model):
 
     discharge_date = models.DateField(null=True, blank=True)
     discharge_reason = models.TextField(blank=True)
+
+    # Current in-hospital location (distinct from `ward`, which is the home electoral ward).
+    hospital_ward = models.CharField(
+        max_length=30,
+        choices=HospitalWardChoices.choices,
+        blank=True,
+        db_index=True,
+        verbose_name=_("Hospital Ward"),
+        help_text=_("Inpatient ward the patient is currently admitted to (blank = not admitted)"),
+    )
+    bed_number = models.CharField(max_length=20, blank=True, verbose_name=_("Bed Number"))
 
     clinical_alerts = models.TextField(
         blank=True, help_text=_("High-priority flags, e.g. Fall Risk, Severe Pain, High DNR Alert")

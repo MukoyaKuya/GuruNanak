@@ -22,7 +22,14 @@ from apps.care.models import (
 from apps.encounters.models import Encounter, EncounterTypeChoices
 from apps.medications.models import MedicationStatement, MedicationStatusChoices, RouteChoices
 from apps.notifications.models import Notification, NotificationTypeChoices
-from apps.patients.models import Caregiver, NextOfKin, Patient, PatientStatusChoices, SexChoices
+from apps.patients.models import (
+    Caregiver,
+    HospitalWardChoices,
+    NextOfKin,
+    Patient,
+    PatientStatusChoices,
+    SexChoices,
+)
 from apps.referrals.models import (
     Referral,
     ReferralPriorityChoices,
@@ -298,6 +305,76 @@ class Command(BaseCommand):
                 "cg_rel": "Son",
                 "cg_phone": "+254 712 998 877",
             },
+            # --- Look-alike patients for the "Right patient, right record" scenario (fictional) ---
+            {
+                "num": "GNH-2026-0006",
+                "fn": "Mary",
+                "mn": "Akinyi",
+                "ln": "Otieno",
+                "dob": date(1991, 7, 22),
+                "sex": SexChoices.FEMALE,
+                "phone": "+254 708 221 904",
+                "alt_phone": "",
+                "address": "Kayole, Spine Road, Plot 18",
+                "county": "Nairobi",
+                "sub_county": "Embakasi Central",
+                "landmark": "Behind Kayole Junction stage",
+                "diagnosis": "Type 2 Diabetes Mellitus with infected left foot ulcer (diabetic foot)",
+                "allergies": "Sulfonamides (rash)",
+                "alerts": "Insulin sliding scale. Check glucose before meals.",
+                "nok_name": "Tom Otieno",
+                "nok_rel": "Spouse",
+                "nok_phone": "+254 708 221 904",
+                "cg_name": "Tom Otieno",
+                "cg_rel": "Spouse",
+                "cg_phone": "+254 708 221 904",
+            },
+            {
+                "num": "GNH-2026-0007",
+                "fn": "Mohammed",
+                "mn": "Ali",
+                "ln": "Hassan",
+                "dob": date(1949, 2, 3),
+                "sex": SexChoices.MALE,
+                "phone": "+254 722 640 118",
+                "alt_phone": "",
+                "address": "Eastleigh, 12th Street",
+                "county": "Nairobi",
+                "sub_county": "Kamukunji",
+                "landmark": "Near Garissa Lodge",
+                "diagnosis": "Congestive Cardiac Failure (NYHA IV) with atrial fibrillation on warfarin",
+                "allergies": "None known",
+                "alerts": "Anticoagulated (warfarin) - check INR before any procedure. Fluid restriction 1.5 L/day.",
+                "nok_name": "Amina Hassan",
+                "nok_rel": "Daughter",
+                "nok_phone": "+254 722 640 119",
+                "cg_name": "Amina Hassan",
+                "cg_rel": "Daughter",
+                "cg_phone": "+254 722 640 119",
+            },
+            {
+                "num": "GNH-2026-0008",
+                "fn": "Mohamed",
+                "mn": "Ali",
+                "ln": "Hassan",
+                "dob": date(1987, 10, 11),
+                "sex": SexChoices.MALE,
+                "phone": "+254 790 315 772",
+                "alt_phone": "",
+                "address": "South C, Muhoho Avenue",
+                "county": "Nairobi",
+                "sub_county": "Lang'ata",
+                "landmark": "Opposite South C Mosque",
+                "diagnosis": "Acute Appendicitis - post-op day 1 (laparoscopic appendicectomy)",
+                "allergies": "Penicillin (anaphylaxis)",
+                "alerts": "PENICILLIN ANAPHYLAXIS. Nil anticoagulants.",
+                "nok_name": "Fatuma Hassan",
+                "nok_rel": "Spouse",
+                "nok_phone": "+254 790 315 773",
+                "cg_name": "Fatuma Hassan",
+                "cg_rel": "Spouse",
+                "cg_phone": "+254 790 315 773",
+            },
         ]
 
         from typing import Any
@@ -344,6 +421,20 @@ class Command(BaseCommand):
                     "is_primary": True,
                     "availability": "Full-time caregiver",
                 },
+            )
+
+        # 2b. Ward / bed census (look-alike names deliberately share a ward for the name-alert demo)
+        bed_plan = {
+            "GNH-2026-0001": (HospitalWardChoices.MEDICAL_FEMALE, "1"),
+            "GNH-2026-0003": (HospitalWardChoices.MEDICAL_FEMALE, "4"),
+            "GNH-2026-0006": (HospitalWardChoices.MEDICAL_FEMALE, "5"),
+            "GNH-2026-0007": (HospitalWardChoices.MEDICAL_MALE, "2"),
+            "GNH-2026-0008": (HospitalWardChoices.MEDICAL_MALE, "3"),
+            "GNH-2026-0004": (HospitalWardChoices.SURGICAL, "6"),
+        }
+        for hosp_no, (ward_code, bed) in bed_plan.items():
+            Patient.objects.filter(hospice_number=hosp_no, hospital_ward="").update(
+                hospital_ward=ward_code, bed_number=bed
             )
 
         # 3. Referrals
@@ -439,6 +530,29 @@ class Command(BaseCommand):
             staff_member=staff_profiles[RoleChoices.SOCIAL_WORKER],
             defaults={"role": CareTeamRoleChoices.SOCIAL_WORKER, "is_primary": False, "start_date": ep1.start_date},
         )
+
+        # Inpatient episodes for the look-alike ward patients so the seeded doctor & nurse
+        # can open both records of each look-alike pair during the name-alert demo.
+        for hosp_no in ("GNH-2026-0003", "GNH-2026-0006", "GNH-2026-0007", "GNH-2026-0008"):
+            ward_pt = Patient.objects.get(hospice_number=hosp_no)
+            ward_ep, _ = EpisodeOfCare.objects.get_or_create(
+                patient=ward_pt,
+                defaults={
+                    "start_date": timezone.now().date() - timedelta(days=3),
+                    "reason_for_admission": ward_pt.primary_diagnosis,
+                    "status": EpisodeStatusChoices.ACTIVE,
+                    "created_by": doctor_user,
+                },
+            )
+            for role, team_role in (
+                (RoleChoices.DOCTOR, CareTeamRoleChoices.PRIMARY_DOCTOR),
+                (RoleChoices.NURSE, CareTeamRoleChoices.PRIMARY_NURSE),
+            ):
+                CareTeamMember.objects.get_or_create(
+                    episode=ward_ep,
+                    staff_member=staff_profiles[role],
+                    defaults={"role": team_role, "is_primary": True, "start_date": ward_ep.start_date},
+                )
 
         cp1, _ = CarePlan.objects.get_or_create(
             patient=jane,
